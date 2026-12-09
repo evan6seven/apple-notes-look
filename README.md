@@ -1,0 +1,60 @@
+# Apple Notes Look
+
+A desktop plugin for [Obsidian](https://obsidian.md) that transforms your workspace into a 3-pane macOS Apple Notes interface while preserving Obsidian's native Markdown editing, LiveSync compatibility, and Obsidian Bases support.
+
+## Features
+
+- **3-pane macOS Tahoe Liquid Glass layout**: Resizable **Folders**, **Notes List**, and **Editor** panes with floating frosted-glass circular buttons and pill controls, plus full Light and Dark mode support.
+- **Instant toggle to standard Obsidian**: Switch back and forth at any time via the ribbon icon, Command Palette (`Apple Notes Look: Toggle Apple Notes Mode`), or the `•••` menu without altering your saved Obsidian workspace layout.
+- **Folders sidebar**: Live note counts, collapsible nested folders, automatic hiding of your attachment folder, folder creation/renaming/deletion, and drag-and-drop moving of notes into folders.
+- **Rich middle notes list**:
+  - Collapsible **Pinned** section backed by hidden YAML frontmatter (`pinned: true`) so pinned notes sync cleanly across devices.
+  - Date-grouped sections (`Today`, `Yesterday`, `Previous 7 Days`, `Previous 30 Days`, month/year) with sorting by Date Edited, Date Created, or Title.
+  - Plain-text preview snippets, folder badges, right-aligned image thumbnails, warm-yellow selection highlight, and keyboard navigation (`↑` / `↓` / `Enter`).
+- **Apple Notes editor styling**:
+  - Centered edited/created timestamp above Obsidian's Inline Title (click the timestamp to toggle between edited and created dates).
+  - Apple Notes-matched typography, charcoal text color, circular yellow checkboxes, amber-gold links, and clean heading spacing—while keeping Obsidian's native editor untouched.
+  - Floating toolbar for **New Note**, **Checklist**, **Insert Table**, **Attach File**, **Note Actions**, and expandable inline **Search**.
+- **Obsidian Bases (`.base`) compatibility**: Bases appear alongside your notes in folders and search, open cleanly beneath the floating toolbar, and switch seamlessly back to Markdown notes on click.
+
+## Installation
+
+### From Community Plugins (once published)
+1. Open **Settings → Community plugins** in Obsidian.
+2. Search for **Apple Notes Look**, click **Install**, and enable it.
+
+### Manual Installation
+1. Download `main.js`, `manifest.json`, and `styles.css` from the latest [GitHub Release](https://github.com/evan6seven/apple-notes-look/releases).
+2. Copy them into `<YourVault>/.obsidian/plugins/apple-notes-look/`.
+3. Reload Obsidian and enable **Apple Notes Look** in **Settings → Community plugins**.
+
+## Commands
+
+- `Toggle Apple Notes Mode`
+- `Toggle Folders Sidebar`
+- `New Note in Current Folder`
+- `Pin / Unpin Active Note`
+- `Search Notes`
+
+## Development
+
+```bash
+npm install
+npm run build
+```
+
+To deploy directly into a local test vault during development, create a `.env.local` file (gitignored):
+
+```bash
+OBSIDIAN_VAULT_PATH=~/Obsidian/MyVault
+```
+
+Then run:
+
+```bash
+npm run deploy
+```
+
+## License
+
+[MIT](LICENSE)
