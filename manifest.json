@@ -6,5 +6,5 @@
   "description": "Replicates the macOS Apple Notes 3-pane Liquid Glass interface with folders, date-grouped note previews, thumbnails, and frontmatter pinning.",
   "author": "Evan Frenkel",
   "authorUrl": "https://github.com/evan6seven",
-  "isDesktopOnly": true
+  "isDesktopOnly": false
 }

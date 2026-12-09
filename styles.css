@@ -1240,3 +1240,267 @@ body.apple-notes-mode .workspace-split.mod-root .metadata-container:not(:has(.me
 .an-prompt-input-setting input {
   width: 100%;
 }
+
+/* ==========================================================================
+   Mobile & Compact Navigation Mode (iOS / Android / Narrow Windows <= 768px)
+   ========================================================================== */
+
+/* Hide mobile-only controls on wide desktop 3-pane layout */
+body.apple-notes-mode:not(.an-compact-mode) .an-mobile-folders-title,
+body.apple-notes-mode:not(.an-compact-mode) .an-mobile-bottom-bar,
+body.apple-notes-mode:not(.an-compact-mode) .an-folder-nav-chevron,
+body.apple-notes-mode:not(.an-compact-mode) button.an-mobile-only-btn,
+body.apple-notes-mode:not(.an-compact-mode) button.an-mobile-back-btn {
+  display: none !important;
+}
+
+/* Hide desktop-only controls in compact / mobile mode */
+body.apple-notes-mode.an-compact-mode button.an-desktop-only-btn,
+body.apple-notes-mode.an-compact-mode .an-desktop-only-wrap,
+body.apple-notes-mode.an-compact-mode .an-splitter,
+body.apple-notes-mode.an-compact-mode button.an-collapsed-sidebar-btn,
+body.apple-notes-mode.an-compact-mode .mobile-navbar {
+  display: none !important;
+}
+
+/* Back chevron optical centering inside circular glass button */
+body.apple-notes-mode button.an-icon-back svg {
+  max-width: 11px;
+  max-height: 16px;
+  width: 9.5px;
+  height: auto;
+  transform: translateX(-1px);
+}
+
+/* 3-level drill-down visibility (Folders -> Notes List -> Editor) */
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .an-shell-left {
+  display: flex !important;
+  width: 100% !important;
+  flex: 1 1 100% !important;
+}
+
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .an-folders-pane {
+  display: flex !important;
+  width: 100% !important;
+  flex: 1 1 100% !important;
+  position: relative;
+}
+
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .an-notes-pane,
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .workspace-split.mod-root {
+  display: none !important;
+}
+
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .an-shell-left {
+  display: flex !important;
+  width: 100% !important;
+  flex: 1 1 100% !important;
+}
+
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .an-notes-pane {
+  display: flex !important;
+  width: 100% !important;
+  flex: 1 1 100% !important;
+  position: relative;
+}
+
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .an-folders-pane,
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .workspace-split.mod-root {
+  display: none !important;
+}
+
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"] .an-shell-left {
+  display: none !important;
+}
+
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"] .workspace-split.mod-root {
+  display: flex !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: 1 1 100% !important;
+}
+
+/* Compact / iOS Headers with safe-area support */
+body.apple-notes-mode.an-compact-mode .an-folders-header {
+  justify-content: space-between;
+  height: auto;
+  min-height: calc(56px + env(safe-area-inset-top, 0px));
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px 16px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-notes-header {
+  height: auto;
+  min-height: calc(56px + env(safe-area-inset-top, 0px));
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px 16px;
+  gap: 10px;
+}
+
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root > .an-editor-toolbar {
+  height: auto !important;
+  min-height: calc(56px + env(safe-area-inset-top, 0px)) !important;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px 14px !important;
+  gap: 8px !important;
+}
+
+/* Narrow macOS desktop window traffic light clearance */
+body.apple-notes-mode.an-compact-mode.is-hidden-frameless.mod-macos .an-folders-header,
+body.apple-notes-mode.an-compact-mode.is-hidden-frameless.mod-macos .an-notes-header,
+body.apple-notes-mode.an-compact-mode.is-hidden-frameless.mod-macos .workspace-split.mod-root > .an-editor-toolbar {
+  padding-left: 82px !important;
+}
+
+.an-mobile-folders-title {
+  font-family: var(--an-font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--an-text-primary);
+  margin-right: auto;
+}
+
+/* Touch-friendly Folders & Notes Lists in Compact Mode */
+body.apple-notes-mode.an-compact-mode .an-folders-scroll {
+  padding: 4px 14px calc(86px + env(safe-area-inset-bottom, 0px)) 14px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folder-row {
+  height: 44px;
+  font-size: 15.5px;
+  padding: 0 12px 0 8px;
+  border-radius: 12px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folder-count {
+  font-size: 14.5px;
+}
+
+.an-folder-nav-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--an-text-muted);
+  opacity: 0.55;
+  margin-left: 4px;
+  flex: 0 0 auto;
+}
+
+.an-folder-nav-chevron svg {
+  width: 6.5px;
+  height: 10px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-notes-scroll {
+  padding: 0 14px calc(86px + env(safe-area-inset-bottom, 0px)) 14px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-card {
+  padding: 12px 14px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-title {
+  font-size: 15px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-meta {
+  font-size: 13.5px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-folder {
+  font-size: 12.5px;
+}
+
+/* Editor padding in Compact / Mobile Mode */
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-source-view.mod-cm6 .cm-scroller,
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-reading-view .markdown-preview-view {
+  padding-top: calc(60px + env(safe-area-inset-top, 0px)) !important;
+  padding-left: 20px !important;
+  padding-right: 20px !important;
+  padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .workspace-leaf-content[data-type="bases"] > .view-content {
+  padding-top: calc(60px + env(safe-area-inset-top, 0px)) !important;
+}
+
+/* Mobile Floating Liquid Glass Bottom Bar (Search + Compose) */
+.an-mobile-bottom-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)) 16px;
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(
+    to top,
+    var(--an-bg-list) 55%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+body.theme-dark.apple-notes-mode .an-mobile-bottom-bar {
+  background: linear-gradient(
+    to top,
+    var(--an-bg-list) 55%,
+    rgba(30, 30, 30, 0) 100%
+  );
+}
+
+.an-mobile-folders-bottom {
+  justify-content: flex-end;
+  background: linear-gradient(
+    to top,
+    var(--an-bg-sidebar) 55%,
+    rgba(243, 243, 245, 0) 100%
+  );
+}
+
+body.theme-dark.apple-notes-mode .an-mobile-folders-bottom {
+  background: linear-gradient(
+    to top,
+    var(--an-bg-sidebar) 55%,
+    rgba(37, 37, 39, 0) 100%
+  );
+}
+
+.an-mobile-bottom-bar > * {
+  pointer-events: auto;
+}
+
+.an-mobile-search-pill {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px 0 14px;
+  border-radius: 999px;
+  corner-shape: round;
+  border: 1px solid var(--an-glass-border);
+  background: var(--an-glass-bg);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--an-glass-shadow), 0 0 0 0.5px var(--an-glass-outer-ring);
+}
+
+.an-mobile-search-pill .an-search-input {
+  font-size: 14.5px;
+}
+
+body.apple-notes-mode button.an-mobile-search-clear {
+  display: none !important;
+}
+
+body.apple-notes-mode button.an-mobile-search-clear.is-visible {
+  display: inline-flex !important;
+}
+
+body.apple-notes-mode.an-compact-mode .an-mobile-bottom-bar button.an-glass-circle {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+}

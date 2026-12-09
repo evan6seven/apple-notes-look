@@ -1,4 +1,4 @@
-import { App, Menu, TFile } from "obsidian";
+import { App, Menu, Platform, TFile } from "obsidian";
 import { NoteIndex } from "../index/NoteIndex";
 import {
   AppleNotesSettings,
@@ -17,7 +17,9 @@ export interface NotesListCallbacks {
   onMoveNotePrompt: (file: TFile) => void;
   onCreateNote: () => void;
   onToggleSidebar: () => void;
+  onBackToFolders: () => void;
   onTogglePinnedCollapsed: () => void;
+  onSearchChange: (query: string) => void;
   onClearSearch: () => void;
   onUpdateSettings: (partial: Partial<AppleNotesSettings>) => void;
   onExitAppleNotesMode: () => void;
@@ -35,6 +37,8 @@ export class NotesListPane {
   private titleEl: HTMLElement;
   private countEl: HTMLElement;
   private scrollEl: HTMLElement;
+  private mobileSearchInputEl: HTMLInputElement;
+  private mobileSearchClearBtn: HTMLButtonElement;
 
   private activeFilePath: string | null = null;
   private searchQuery = "";
@@ -56,6 +60,16 @@ export class NotesListPane {
 
     // Header
     this.headerEl = this.el.createDiv({ cls: "an-notes-header" });
+
+    // Mobile back-to-folders circular glass button
+    const mobileBackBtn = this.headerEl.createEl("button", {
+      cls: "an-glass-circle an-icon-back an-mobile-back-btn",
+      attr: { "aria-label": "Folders", title: "Folders" },
+    });
+    setSvgIcon(mobileBackBtn, ICONS.chevronLeft);
+    mobileBackBtn.addEventListener("click", () =>
+      this.callbacks.onBackToFolders()
+    );
 
     this.collapsedSidebarBtn = this.headerEl.createEl("button", {
       cls: "an-glass-circle an-collapsed-sidebar-btn an-icon-sidebar",
@@ -84,6 +98,53 @@ export class NotesListPane {
     });
 
     this.scrollEl.addEventListener("keydown", (e) => this.handleKeydown(e));
+
+    // Mobile floating bottom bar: Liquid Glass Search pill + New Note button
+    const bottomBar = this.el.createDiv({
+      cls: "an-mobile-bottom-bar an-mobile-notes-bottom",
+    });
+
+    const searchPill = bottomBar.createDiv({ cls: "an-mobile-search-pill" });
+    const searchIcon = searchPill.createSpan({ cls: "an-search-inline-icon" });
+    setSvgIcon(searchIcon, ICONS.search);
+
+    this.mobileSearchInputEl = searchPill.createEl("input", {
+      type: "text",
+      cls: "an-search-input",
+      attr: { placeholder: "Search" },
+    });
+    this.mobileSearchInputEl.addEventListener("input", () => {
+      const val = this.mobileSearchInputEl.value;
+      this.mobileSearchClearBtn.classList.toggle("is-visible", val.length > 0);
+      this.callbacks.onSearchChange(val);
+    });
+    this.mobileSearchInputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        this.callbacks.onClearSearch();
+      }
+    });
+
+    this.mobileSearchClearBtn = searchPill.createEl("button", {
+      cls: "an-search-close-btn an-mobile-search-clear",
+      attr: { "aria-label": "Clear Search", title: "Clear Search" },
+    });
+    setSvgIcon(this.mobileSearchClearBtn, ICONS.close);
+    this.mobileSearchClearBtn.addEventListener("click", () => {
+      this.callbacks.onClearSearch();
+      this.mobileSearchInputEl.blur();
+    });
+
+    const composeBtn = bottomBar.createEl("button", {
+      cls: "an-glass-circle an-icon-compose",
+      attr: { "aria-label": "New Note", title: "New Note" },
+    });
+    setSvgIcon(composeBtn, ICONS.compose);
+    composeBtn.addEventListener("click", () => this.callbacks.onCreateNote());
+  }
+
+  focusMobileSearch(): void {
+    this.mobileSearchInputEl.focus();
   }
 
   setActiveFile(path: string | null): void {
@@ -107,6 +168,10 @@ export class NotesListPane {
 
   setSearchQuery(query: string): void {
     this.searchQuery = query;
+    if (this.mobileSearchInputEl.value !== query) {
+      this.mobileSearchInputEl.value = query;
+    }
+    this.mobileSearchClearBtn.classList.toggle("is-visible", query.length > 0);
     this.render();
   }
 
@@ -378,17 +443,19 @@ export class NotesListPane {
         .onClick(() => this.callbacks.onDuplicateNote(note.file))
     );
 
-    menu.addItem((item) =>
-      item
-        .setTitle("Reveal in Finder")
-        .setIcon("folder-open")
-        .onClick(() => {
-          const appWithReveal = this.app as unknown as {
-            showInFolder?: (path: string) => void;
-          };
-          appWithReveal.showInFolder?.(note.file.path);
-        })
-    );
+    if (!Platform.isMobile) {
+      menu.addItem((item) =>
+        item
+          .setTitle("Reveal in Finder")
+          .setIcon("folder-open")
+          .onClick(() => {
+            const appWithReveal = this.app as unknown as {
+              showInFolder?: (path: string) => void;
+            };
+            appWithReveal.showInFolder?.(note.file.path);
+          })
+      );
+    }
 
     menu.addSeparator();
 

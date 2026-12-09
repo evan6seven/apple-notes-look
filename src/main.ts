@@ -1,6 +1,6 @@
 import { Compartment } from "@codemirror/state";
 import { drawSelection, EditorView } from "@codemirror/view";
-import { addIcon, MarkdownView, Notice, Plugin } from "obsidian";
+import { addIcon, MarkdownView, Notice, Platform, Plugin } from "obsidian";
 import { isSupportedNoteFile, NoteIndex } from "./index/NoteIndex";
 import { AppleNotesSettingTab } from "./settings";
 import { AppleNotesSettings, DEFAULT_SETTINGS } from "./types";
@@ -20,11 +20,14 @@ export default class AppleNotesPlugin extends Plugin {
 
     addIcon(RIBBON_ICON_ID, ICONS.appleNotesRibbon);
 
-    // Enable CodeMirror drawSelection in Apple Notes mode so we can render
-    // Apple Notes' thicker, rounded-cap yellow cursor.
+    // Enable CodeMirror drawSelection on desktop in Apple Notes mode so we can
+    // render Apple Notes' thicker rounded-cap yellow cursor without interfering
+    // with iOS/Android native touch selection handles.
     this.registerEditorExtension(
       this.cursorCompartment.of(
-        this.settings.enabled ? drawSelection({ cursorBlinkRate: 1050 }) : []
+        !Platform.isMobile && this.settings.enabled
+          ? drawSelection({ cursorBlinkRate: 1050 })
+          : []
       )
     );
 
@@ -94,6 +97,16 @@ export default class AppleNotesPlugin extends Plugin {
       checkCallback: (checking) => {
         if (!this.settings.enabled) return false;
         if (!checking) this.shell.focusSearch();
+        return true;
+      },
+    });
+
+    this.addCommand({
+      id: "navigate-back",
+      name: "Navigate Back (Mobile / Compact)",
+      checkCallback: (checking) => {
+        if (!this.settings.enabled || !this.shell.isCompactMode()) return false;
+        if (!checking) this.shell.navigateBack();
         return true;
       },
     });
@@ -182,7 +195,10 @@ export default class AppleNotesPlugin extends Plugin {
   }
 
   private reconfigureEditorCursor(enabled: boolean): void {
-    const ext = enabled ? drawSelection({ cursorBlinkRate: 1050 }) : [];
+    const ext =
+      !Platform.isMobile && enabled
+        ? drawSelection({ cursorBlinkRate: 1050 })
+        : [];
     this.app.workspace.iterateAllLeaves((leaf) => {
       if (leaf.view instanceof MarkdownView) {
         const cm = (leaf.view.editor as unknown as { cm?: EditorView })?.cm;

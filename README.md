@@ -1,6 +1,6 @@
 # Apple Notes Look
 
-A desktop plugin for [Obsidian](https://obsidian.md) that transforms your workspace into a 3-pane macOS Apple Notes interface while preserving Obsidian's native Markdown editing, LiveSync compatibility, and Obsidian Bases support.
+A plugin for [Obsidian](https://obsidian.md) (desktop & mobile) that transforms your workspace into a macOS / iOS Apple Notes interface while preserving Obsidian's native Markdown editing, LiveSync compatibility, and Obsidian Bases support.
 
 ## Features
 

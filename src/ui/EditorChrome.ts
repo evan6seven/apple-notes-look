@@ -6,6 +6,7 @@ import { ICONS, setSvgIcon } from "../utils/icons";
 
 export interface EditorChromeCallbacks {
   onCreateNote: () => void;
+  onBackToNotes: () => void;
   onTogglePin: (file: TFile) => void;
   onDeleteNote: (file: TFile) => void;
   onDuplicateNote: (file: TFile) => void;
@@ -42,10 +43,18 @@ export class EditorChrome {
     this.toolbarEl = document.createElement("div");
     this.toolbarEl.className = "an-editor-toolbar";
 
-    // Left: Compose (New Note) circular glass button
+    // Left: Back button (mobile/compact) + Compose button (desktop)
     const leftGroup = this.toolbarEl.createDiv({ cls: "an-toolbar-group" });
+
+    const backBtn = leftGroup.createEl("button", {
+      cls: "an-glass-circle an-icon-back an-mobile-back-btn",
+      attr: { "aria-label": "Back to Notes", title: "Back to Notes" },
+    });
+    setSvgIcon(backBtn, ICONS.chevronLeft);
+    backBtn.addEventListener("click", () => this.callbacks.onBackToNotes());
+
     const composeBtn = leftGroup.createEl("button", {
-      cls: "an-glass-circle an-icon-compose",
+      cls: "an-glass-circle an-icon-compose an-desktop-only-btn",
       attr: { "aria-label": "New Note", title: "New Note" },
     });
     setSvgIcon(composeBtn, ICONS.compose);
@@ -87,7 +96,18 @@ export class EditorChrome {
     setSvgIcon(moreBtn, ICONS.more);
     moreBtn.addEventListener("click", (e) => this.openNoteMenu(e));
 
-    this.searchWrapEl = rightGroup.createDiv({ cls: "an-search-pill-wrap" });
+    const mobileComposeBtn = rightGroup.createEl("button", {
+      cls: "an-glass-circle an-icon-compose an-mobile-only-btn",
+      attr: { "aria-label": "New Note", title: "New Note" },
+    });
+    setSvgIcon(mobileComposeBtn, ICONS.compose);
+    mobileComposeBtn.addEventListener("click", () =>
+      this.callbacks.onCreateNote()
+    );
+
+    this.searchWrapEl = rightGroup.createDiv({
+      cls: "an-search-pill-wrap an-desktop-only-wrap",
+    });
 
     const searchBtn = this.searchWrapEl.createEl("button", {
       cls: "an-glass-circle an-search-trigger an-icon-search",

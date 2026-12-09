@@ -1,7 +1,16 @@
-import { App, MarkdownView, Notice, TFile, TFolder, WorkspaceLeaf } from "obsidian";
+import {
+  App,
+  MarkdownView,
+  Notice,
+  Platform,
+  TFile,
+  TFolder,
+  WorkspaceLeaf,
+} from "obsidian";
 import { NoteIndex } from "../index/NoteIndex";
 import {
   AppleNotesSettings,
+  CompactView,
   FOLDER_ALL_ID,
   FOLDER_ROOT_ID,
 } from "../types";
@@ -9,6 +18,8 @@ import { EditorChrome } from "./EditorChrome";
 import { FoldersPane } from "./FoldersPane";
 import { NotesListPane } from "./NotesListPane";
 import { MoveToFolderModal } from "./PromptModal";
+
+const COMPACT_BREAKPOINT_PX = 768;
 
 export interface ShellCallbacks {
   getSettings: () => AppleNotesSettings;
@@ -28,6 +39,15 @@ export class AppleNotesShell {
   private mounted = false;
   private unsubscribeIndex: (() => void) | null = null;
 
+  private compactMode = false;
+  private compactView: CompactView = "notes";
+  private resizeHandler: (() => void) | null = null;
+  private touchStartHandler: ((e: TouchEvent) => void) | null = null;
+  private touchEndHandler: ((e: TouchEvent) => void) | null = null;
+  private swipeStartX: number | null = null;
+  private swipeStartY: number | null = null;
+  private suppressAutoEditorJump = false;
+
   constructor(app: App, index: NoteIndex, callbacks: ShellCallbacks) {
     this.app = app;
     this.index = index;
@@ -38,8 +58,37 @@ export class AppleNotesShell {
     return this.mounted;
   }
 
+  isCompactMode(): boolean {
+    return this.compactMode;
+  }
+
+  private computeCompactMode(): boolean {
+    return Platform.isPhone || window.innerWidth <= COMPACT_BREAKPOINT_PX;
+  }
+
+  setCompactView(view: CompactView): void {
+    this.compactView = view;
+    if (this.mounted) {
+      document.body.dataset.anMobileView = view;
+    }
+  }
+
+  navigateBack(): void {
+    if (!this.compactMode) return;
+    if (this.compactView === "editor") {
+      // Blur active input/editor cleanly when returning to the notes list
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      this.setCompactView("notes");
+    } else if (this.compactView === "notes") {
+      this.setCompactView("folders");
+    }
+  }
+
   mount(): void {
     if (this.mounted) {
+      this.syncCompactMode();
       this.applySettingsClasses();
       this.refreshAll();
       return;
@@ -53,6 +102,9 @@ export class AppleNotesShell {
 
     this.mounted = true;
     document.body.addClass("apple-notes-mode");
+    this.compactMode = this.computeCompactMode();
+    this.compactView = "notes";
+    this.syncCompactMode();
     this.applySettingsClasses();
 
     this.shellLeftEl = document.createElement("div");
@@ -71,6 +123,7 @@ export class AppleNotesShell {
           void this.moveNoteByPath(notePath, folder),
         onToggleFolderCollapse: (folderPath) =>
           this.toggleFolderCollapse(folderPath),
+        onExitAppleNotesMode: () => void this.callbacks.disableAppleNotesMode(),
       }
     );
 
@@ -91,8 +144,10 @@ export class AppleNotesShell {
         onMoveNotePrompt: (file) => this.promptMoveNote(file),
         onCreateNote: () => void this.createNote(null),
         onToggleSidebar: () => this.toggleSidebar(),
+        onBackToFolders: () => this.setCompactView("folders"),
         onTogglePinnedCollapsed: () => this.togglePinnedCollapsed(),
-        onClearSearch: () => this.editorChrome?.clearAndCloseSearch(),
+        onSearchChange: (q) => this.handleSearchChange(q),
+        onClearSearch: () => this.clearSearch(),
         onUpdateSettings: (partial) => void this.handleSettingsUpdate(partial),
         onExitAppleNotesMode: () => void this.callbacks.disableAppleNotesMode(),
       }
@@ -115,11 +170,12 @@ export class AppleNotesShell {
       () => this.callbacks.getSettings(),
       {
         onCreateNote: () => void this.createNote(null),
+        onBackToNotes: () => this.navigateBack(),
         onTogglePin: (file) => void this.togglePin(file),
         onDeleteNote: (file) => void this.deleteNote(file),
         onDuplicateNote: (file) => void this.duplicateNote(file),
         onMoveNotePrompt: (file) => this.promptMoveNote(file),
-        onSearchChange: (q) => this.notesPane?.setSearchQuery(q),
+        onSearchChange: (q) => this.handleSearchChange(q),
         onToggleSidebar: () => this.toggleSidebar(),
         onUpdateSettings: (partial) => void this.handleSettingsUpdate(partial),
         onExitAppleNotesMode: () => void this.callbacks.disableAppleNotesMode(),
@@ -130,10 +186,50 @@ export class AppleNotesShell {
 
     this.applyPaneWidths();
 
+    this.resizeHandler = () => this.syncCompactMode();
+    window.addEventListener("resize", this.resizeHandler);
+
+    // Left-edge swipe-right gesture for native iOS-style back navigation
+    this.touchStartHandler = (e: TouchEvent) => {
+      if (!this.compactMode || e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      if (touch.clientX <= 36) {
+        this.swipeStartX = touch.clientX;
+        this.swipeStartY = touch.clientY;
+      } else {
+        this.swipeStartX = null;
+        this.swipeStartY = null;
+      }
+    };
+    this.touchEndHandler = (e: TouchEvent) => {
+      if (
+        !this.compactMode ||
+        this.swipeStartX === null ||
+        this.swipeStartY === null ||
+        e.changedTouches.length !== 1
+      ) {
+        return;
+      }
+      const touch = e.changedTouches[0];
+      const dx = touch.clientX - this.swipeStartX;
+      const dy = Math.abs(touch.clientY - this.swipeStartY);
+      this.swipeStartX = null;
+      this.swipeStartY = null;
+      if (dx >= 56 && dy < 48) {
+        this.navigateBack();
+      }
+    };
+    workspaceEl.addEventListener("touchstart", this.touchStartHandler, {
+      passive: true,
+    });
+    workspaceEl.addEventListener("touchend", this.touchEndHandler, {
+      passive: true,
+    });
+
     this.unsubscribeIndex = this.index.onChange(() => this.refreshAll());
     this.refreshAll();
 
-    // Sync active file or auto-open the top note if editor is empty
+    // Sync active file or auto-open the top note if desktop editor is empty
     const activeFile = this.app.workspace.getActiveFile();
     if (
       activeFile &&
@@ -141,7 +237,7 @@ export class AppleNotesShell {
     ) {
       this.notesPane.setActiveFile(activeFile.path);
       this.editorChrome.updateDateHeaderForActiveView();
-    } else {
+    } else if (!this.compactMode) {
       const first = this.notesPane.getRenderedOrder()[0];
       if (first) {
         void this.openNote(first.file, false);
@@ -158,6 +254,23 @@ export class AppleNotesShell {
       this.unsubscribeIndex = null;
     }
 
+    if (this.resizeHandler) {
+      window.removeEventListener("resize", this.resizeHandler);
+      this.resizeHandler = null;
+    }
+
+    const workspaceEl = document.querySelector<HTMLElement>(".workspace");
+    if (workspaceEl) {
+      if (this.touchStartHandler) {
+        workspaceEl.removeEventListener("touchstart", this.touchStartHandler);
+      }
+      if (this.touchEndHandler) {
+        workspaceEl.removeEventListener("touchend", this.touchEndHandler);
+      }
+    }
+    this.touchStartHandler = null;
+    this.touchEndHandler = null;
+
     this.editorChrome?.destroy();
     this.editorChrome = null;
 
@@ -167,9 +280,24 @@ export class AppleNotesShell {
     this.notesPane = null;
 
     document.body.removeClass("apple-notes-mode");
+    document.body.removeClass("an-compact-mode");
     document.body.removeClass("an-sidebar-collapsed");
     document.body.removeClass("an-hide-all-properties");
     document.body.removeClass("an-show-ribbon");
+    delete document.body.dataset.anMobileView;
+  }
+
+  private syncCompactMode(): void {
+    if (!this.mounted) return;
+    const next = this.computeCompactMode();
+    this.compactMode = next;
+    document.body.classList.toggle("an-compact-mode", next);
+    if (next) {
+      document.body.dataset.anMobileView = this.compactView;
+    } else {
+      delete document.body.dataset.anMobileView;
+      this.applyPaneWidths();
+    }
   }
 
   applySettingsClasses(): void {
@@ -182,6 +310,11 @@ export class AppleNotesShell {
 
   applyPaneWidths(): void {
     if (!this.foldersPane || !this.notesPane) return;
+    if (this.compactMode) {
+      this.foldersPane.el.style.width = "";
+      this.notesPane.el.style.width = "";
+      return;
+    }
     const s = this.callbacks.getSettings();
     this.foldersPane.el.style.width = `${s.foldersPaneWidth}px`;
     this.notesPane.el.style.width = `${s.notesPaneWidth}px`;
@@ -190,7 +323,6 @@ export class AppleNotesShell {
   refreshAll(): void {
     if (!this.mounted) return;
     const settings = this.callbacks.getSettings();
-    // Validate selectedFolderId still exists
     if (
       settings.selectedFolderId !== FOLDER_ALL_ID &&
       settings.selectedFolderId !== FOLDER_ROOT_ID
@@ -212,6 +344,18 @@ export class AppleNotesShell {
   onActiveFileChange(file: TFile | null): void {
     if (!this.mounted) return;
     this.notesPane?.setActiveFile(file?.path ?? null);
+    if (
+      this.compactMode &&
+      !this.suppressAutoEditorJump &&
+      file &&
+      (file.extension === "md" || file.extension === "base")
+    ) {
+      // If user opened a file via wikilink / Quick Switcher while in editor or notes,
+      // ensure the editor screen is visible.
+      if (this.compactView === "editor") {
+        this.setCompactView("editor");
+      }
+    }
     this.editorChrome?.updateDateHeaderForActiveView();
     window.setTimeout(() => {
       this.editorChrome?.updateDateHeaderForActiveView();
@@ -231,10 +375,29 @@ export class AppleNotesShell {
 
   focusSearch(): void {
     if (!this.mounted) return;
-    this.editorChrome?.openSearch();
+    if (this.compactMode) {
+      this.setCompactView("notes");
+      window.setTimeout(() => this.notesPane?.focusMobileSearch(), 40);
+    } else {
+      this.editorChrome?.openSearch();
+    }
+  }
+
+  private handleSearchChange(query: string): void {
+    this.notesPane?.setSearchQuery(query);
+    this.editorChrome?.setSearchValue(query);
+  }
+
+  private clearSearch(): void {
+    this.notesPane?.setSearchQuery("");
+    this.editorChrome?.clearAndCloseSearch();
   }
 
   toggleSidebar(): void {
+    if (this.compactMode) {
+      this.setCompactView(this.compactView === "folders" ? "notes" : "folders");
+      return;
+    }
     const cur = this.callbacks.getSettings().sidebarCollapsed;
     void this.handleSettingsUpdate({ sidebarCollapsed: !cur });
   }
@@ -244,7 +407,7 @@ export class AppleNotesShell {
     const folderPrefix =
       targetFolder && !targetFolder.isRoot() ? `${targetFolder.path}/` : "";
 
-    let base = "Untitled";
+    const base = "Untitled";
     let path = `${folderPrefix}${base}.md`;
     let n = 2;
     while (this.app.vault.getAbstractFileByPath(path)) {
@@ -256,7 +419,6 @@ export class AppleNotesShell {
       const file = await this.app.vault.create(path, "");
       await this.index.refreshFileContent(file, true);
       await this.openNote(file, false);
-      // Focus the inline title so the user can name the note immediately
       window.setTimeout(() => {
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
         const titleEl = view?.contentEl.querySelector<HTMLElement>(".inline-title");
@@ -281,6 +443,9 @@ export class AppleNotesShell {
     await leaf.openFile(file, { active: true });
     this.app.workspace.setActiveLeaf(leaf, { focus: focusEditor });
     this.notesPane?.setActiveFile(file.path);
+    if (this.compactMode) {
+      this.setCompactView("editor");
+    }
     this.editorChrome?.updateDateHeaderForActiveView();
     window.setTimeout(() => {
       this.editorChrome?.updateDateHeaderForActiveView();
@@ -291,9 +456,6 @@ export class AppleNotesShell {
   }
 
   private getOrCreatePrimaryLeaf(): WorkspaceLeaf {
-    // Always target the currently visible / most recent leaf inside rootSplit
-    // so opening a note immediately replaces a Base or other view instead of
-    // opening invisibly in a background tab.
     const recentRoot = this.app.workspace.getMostRecentLeaf(
       this.app.workspace.rootSplit
     );
@@ -318,6 +480,10 @@ export class AppleNotesShell {
 
   private selectFolder(folderId: string): void {
     void this.handleSettingsUpdate({ selectedFolderId: folderId }).then(() => {
+      if (this.compactMode) {
+        this.setCompactView("notes");
+        return;
+      }
       const order = this.notesPane?.getRenderedOrder() ?? [];
       if (order.length === 0) return;
       const activePath = this.app.workspace.getActiveFile()?.path;
@@ -369,12 +535,17 @@ export class AppleNotesShell {
         : null;
 
     try {
+      this.suppressAutoEditorJump = true;
       await this.app.fileManager.trashFile(file);
-      if (nextCandidate) {
+      if (this.compactMode) {
+        this.setCompactView("notes");
+      } else if (nextCandidate) {
         await this.openNote(nextCandidate, false);
       }
     } catch (err) {
       new Notice(`Could not delete note: ${String(err)}`);
+    } finally {
+      this.suppressAutoEditorJump = false;
     }
   }
 
@@ -429,6 +600,7 @@ export class AppleNotesShell {
     splitter.className = `an-splitter an-splitter-${target}`;
 
     splitter.addEventListener("mousedown", (e) => {
+      if (this.compactMode) return;
       e.preventDefault();
       const startX = e.clientX;
       const settings = this.callbacks.getSettings();
@@ -443,7 +615,10 @@ export class AppleNotesShell {
       document.body.addClass("an-is-resizing");
 
       const onMove = (ev: MouseEvent) => {
-        const next = Math.max(minW, Math.min(maxW, startWidth + (ev.clientX - startX)));
+        const next = Math.max(
+          minW,
+          Math.min(maxW, startWidth + (ev.clientX - startX))
+        );
         if (target === "folders" && this.foldersPane) {
           this.foldersPane.el.style.width = `${next}px`;
         } else if (target === "notes" && this.notesPane) {

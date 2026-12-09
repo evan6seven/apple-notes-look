@@ -15,6 +15,7 @@ export interface FoldersPaneCallbacks {
   onCreateNoteInFolder: (folder: TFolder | null) => void;
   onMoveNoteToFolder: (notePath: string, folder: TFolder) => void;
   onToggleFolderCollapse: (folderPath: string) => void;
+  onExitAppleNotesMode: () => void;
 }
 
 export class FoldersPane {
@@ -40,6 +41,8 @@ export class FoldersPane {
     this.el.className = "an-folders-pane";
 
     const headerEl = this.el.createDiv({ cls: "an-folders-header" });
+    headerEl.createDiv({ cls: "an-mobile-folders-title", text: "Folders" });
+
     const actionsEl = headerEl.createDiv({ cls: "an-folders-header-actions" });
 
     const newFolderBtn = actionsEl.createEl("button", {
@@ -50,7 +53,7 @@ export class FoldersPane {
     newFolderBtn.addEventListener("click", () => this.promptNewFolder(null));
 
     const toggleSidebarBtn = actionsEl.createEl("button", {
-      cls: "an-glass-circle an-icon-sidebar",
+      cls: "an-glass-circle an-icon-sidebar an-desktop-only-btn",
       attr: { "aria-label": "Hide Folders", title: "Hide Folders" },
     });
     setSvgIcon(toggleSidebarBtn, ICONS.sidebar);
@@ -58,7 +61,51 @@ export class FoldersPane {
       this.callbacks.onToggleSidebar()
     );
 
+    const mobileMoreBtn = actionsEl.createEl("button", {
+      cls: "an-glass-circle an-icon-more an-mobile-only-btn",
+      attr: { "aria-label": "Folder Actions", title: "Folder Actions" },
+    });
+    setSvgIcon(mobileMoreBtn, ICONS.more);
+    mobileMoreBtn.addEventListener("click", (e) => this.openMobileHeaderMenu(e));
+
     this.scrollEl = this.el.createDiv({ cls: "an-folders-scroll" });
+
+    // Mobile bottom bar with floating New Note button
+    const bottomBar = this.el.createDiv({
+      cls: "an-mobile-bottom-bar an-mobile-folders-bottom",
+    });
+    const composeBtn = bottomBar.createEl("button", {
+      cls: "an-glass-circle an-icon-compose",
+      attr: { "aria-label": "New Note", title: "New Note" },
+    });
+    setSvgIcon(composeBtn, ICONS.compose);
+    composeBtn.addEventListener("click", () =>
+      this.callbacks.onCreateNoteInFolder(null)
+    );
+  }
+
+  private openMobileHeaderMenu(e: MouseEvent): void {
+    const menu = new Menu();
+    menu.addItem((item) =>
+      item
+        .setTitle("New Folder")
+        .setIcon("folder-plus")
+        .onClick(() => this.promptNewFolder(null))
+    );
+    menu.addItem((item) =>
+      item
+        .setTitle("New Note")
+        .setIcon("square-pen")
+        .onClick(() => this.callbacks.onCreateNoteInFolder(null))
+    );
+    menu.addSeparator();
+    menu.addItem((item) =>
+      item
+        .setTitle("Switch to Standard Obsidian")
+        .setIcon("layout-dashboard")
+        .onClick(() => this.callbacks.onExitAppleNotesMode())
+    );
+    menu.showAtMouseEvent(e);
   }
 
   render(): void {
@@ -128,6 +175,10 @@ export class FoldersPane {
       cls: "an-folder-count",
       text: String(node.count),
     });
+
+    // Right disclosure arrow shown in mobile/compact list view
+    const navChevronEl = row.createSpan({ cls: "an-folder-nav-chevron" });
+    setSvgIcon(navChevronEl, ICONS.chevronRight);
 
     row.addEventListener("click", () => {
       this.callbacks.onSelectFolder(node.id);

@@ -2,6 +2,7 @@ import type { TFile, TFolder } from "obsidian";
 
 export type SortField = "mtime" | "ctime" | "title";
 export type SortOrder = "desc" | "asc";
+export type CompactView = "folders" | "notes" | "editor";
 
 export interface AppleNotesSettings {
   enabled: boolean;
