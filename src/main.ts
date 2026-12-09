@@ -113,6 +113,33 @@ export default class AppleNotesPlugin extends Plugin {
 
     this.addSettingTab(new AppleNotesSettingTab(this.app, this));
 
+    // Protocol handler for iOS Shortcuts & deep-linking (obsidian://apple-notes-look?view=folders|notes|editor&folder=...&file=...)
+    this.registerObsidianProtocolHandler("apple-notes-look", (params) => {
+      if (!this.settings.enabled || !this.shell.isMounted()) return;
+      if (params.folder) {
+        this.shell.selectFolder(params.folder);
+      }
+      const view = params.view;
+      if (view === "folders" || view === "notes" || view === "editor") {
+        if (this.shell.isCompactMode()) {
+          this.shell.setCompactView(view);
+        }
+      }
+      if (params.file) {
+        const target = this.app.metadataCache.getFirstLinkpathDest(
+          params.file,
+          ""
+        );
+        if (target && isSupportedNoteFile(target)) {
+          void this.shell.openNote(target, params.focus === "1");
+          return;
+        }
+      }
+      if (params.focus === "1") {
+        window.setTimeout(() => this.shell.focusActiveEditor(), 80);
+      }
+    });
+
     // Vault & metadata listeners
     this.registerEvent(
       this.app.vault.on("create", (file) => {

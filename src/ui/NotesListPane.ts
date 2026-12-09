@@ -11,6 +11,7 @@ import { ICONS, setSvgIcon } from "../utils/icons";
 
 export interface NotesListCallbacks {
   onSelectNote: (file: TFile, focusEditor?: boolean) => void;
+  onSelectSubfolder: (folderId: string) => void;
   onTogglePin: (file: TFile) => void;
   onDeleteNote: (file: TFile) => void;
   onDuplicateNote: (file: TFile) => void;
@@ -22,7 +23,9 @@ export interface NotesListCallbacks {
   onSearchChange: (query: string) => void;
   onClearSearch: () => void;
   onUpdateSettings: (partial: Partial<AppleNotesSettings>) => void;
+  onOpenObsidianDrawer: () => void;
   onExitAppleNotesMode: () => void;
+  isCompactMode: () => boolean;
 }
 
 export class NotesListPane {
@@ -43,6 +46,7 @@ export class NotesListPane {
   private activeFilePath: string | null = null;
   private searchQuery = "";
   private renderedOrder: NoteMeta[] = [];
+  private closeOpenSwipe: (() => void) | null = null;
 
   constructor(
     app: App,
@@ -98,6 +102,15 @@ export class NotesListPane {
     });
 
     this.scrollEl.addEventListener("keydown", (e) => this.handleKeydown(e));
+    this.scrollEl.addEventListener(
+      "scroll",
+      () => {
+        if (this.closeOpenSwipe) {
+          this.closeOpenSwipe();
+        }
+      },
+      { passive: true }
+    );
 
     // Mobile floating bottom bar: Liquid Glass Search pill + New Note button
     const bottomBar = this.el.createDiv({
@@ -145,6 +158,21 @@ export class NotesListPane {
 
   focusMobileSearch(): void {
     this.mobileSearchInputEl.focus();
+  }
+
+  animateSubfolderTransition(direction: "push" | "pop"): void {
+    if (typeof this.scrollEl.animate !== "function") return;
+    const fromX = direction === "push" ? "26%" : "-26%";
+    this.scrollEl.animate(
+      [
+        { transform: `translate3d(${fromX}, 0, 0)`, opacity: 0.35 },
+        { transform: "translate3d(0, 0, 0)", opacity: 1 },
+      ],
+      {
+        duration: 280,
+        easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+      }
+    );
   }
 
   setActiveFile(path: string | null): void {
@@ -196,6 +224,20 @@ export class NotesListPane {
 
     this.scrollEl.empty();
     this.renderedOrder = [];
+    this.closeOpenSwipe = null;
+
+    // Mobile-only large folder title + count header (hidden on desktop)
+    const mobileLargeHeader = this.scrollEl.createDiv({
+      cls: "an-mobile-notes-large-header",
+    });
+    mobileLargeHeader.createDiv({
+      cls: "an-mobile-notes-large-title",
+      text: folderName,
+    });
+    mobileLargeHeader.createDiv({
+      cls: "an-mobile-notes-large-count",
+      text: notes.length === 1 ? "1 Note" : `${notes.length} Notes`,
+    });
 
     if (this.searchQuery.trim()) {
       const banner = this.scrollEl.createDiv({ cls: "an-search-status" });
@@ -209,12 +251,58 @@ export class NotesListPane {
       clearBtn.addEventListener("click", () => this.callbacks.onClearSearch());
     }
 
-    if (notes.length === 0) {
-      const empty = this.scrollEl.createDiv({ cls: "an-notes-empty" });
-      empty.createDiv({
-        cls: "an-notes-empty-title",
-        text: this.searchQuery.trim() ? "No Matching Notes" : "No Notes",
+    const isCompact = this.callbacks.isCompactMode();
+    const subfolders =
+      isCompact && !this.searchQuery.trim()
+        ? this.index.getDirectSubfolders(settings.selectedFolderId)
+        : [];
+
+    if (subfolders.length > 0) {
+      const subSection = this.scrollEl.createDiv({
+        cls: "an-mobile-subfolders-section",
       });
+      const subHeader = subSection.createDiv({
+        cls: "an-list-section-header",
+      });
+      subHeader.createSpan({
+        cls: "an-list-section-title",
+        text: "Folders",
+      });
+
+      const subGroup = subSection.createDiv({
+        cls: "an-folders-list-group an-mobile-subfolders-card",
+      });
+
+      for (const sub of subfolders) {
+        const row = subGroup.createDiv({
+          cls: "an-folder-row an-mobile-subfolder-row",
+          attr: { "data-folder-id": sub.id },
+        });
+
+        const iconEl = row.createSpan({ cls: "an-folder-icon" });
+        setSvgIcon(iconEl, ICONS.folder);
+
+        row.createSpan({ cls: "an-folder-name", text: sub.name });
+        row.createSpan({ cls: "an-folder-count", text: String(sub.count) });
+
+        const navChevronEl = row.createSpan({ cls: "an-folder-nav-chevron" });
+        setSvgIcon(navChevronEl, ICONS.chevronRight);
+
+        row.addEventListener("click", () => {
+          this.callbacks.onSelectSubfolder(sub.id);
+        });
+      }
+    }
+
+    if (notes.length === 0) {
+      if (subfolders.length === 0) {
+        const empty = this.scrollEl.createDiv({ cls: "an-notes-empty" });
+        empty.createDiv({
+          cls: "an-notes-empty-title",
+          text: this.searchQuery.trim() ? "No Matching Notes" : "No Notes",
+        });
+      }
+      this.scrollEl.scrollTop = scrollTop;
       return;
     }
 
@@ -309,7 +397,25 @@ export class NotesListPane {
       },
     });
 
-    const mainCol = card.createDiv({ cls: "an-note-card-main" });
+    // Mobile-only swipe-left destructive delete action (hidden on desktop)
+    const swipeActions = card.createDiv({
+      cls: "an-note-swipe-actions",
+      attr: { "aria-hidden": "true" },
+    });
+    const swipeDeleteBtn = swipeActions.createEl("button", {
+      cls: "an-note-swipe-delete",
+      attr: { "aria-label": "Delete Note", title: "Delete", tabindex: "-1" },
+    });
+    const trashIconEl = swipeDeleteBtn.createSpan({
+      cls: "an-swipe-trash-icon",
+    });
+    setSvgIcon(trashIconEl, ICONS.trash);
+
+    // Surface wrapper: display:contents on desktop (zero layout impact),
+    // sliding card layer on mobile.
+    const surfaceEl = card.createDiv({ cls: "an-note-card-surface" });
+
+    const mainCol = surfaceEl.createDiv({ cls: "an-note-card-main" });
 
     const titleRow = mainCol.createDiv({ cls: "an-note-title-row" });
     if (note.fileType === "base") {
@@ -345,7 +451,7 @@ export class NotesListPane {
     }
 
     if (note.thumbnailUrl) {
-      const thumbWrap = card.createDiv({ cls: "an-note-thumb" });
+      const thumbWrap = surfaceEl.createDiv({ cls: "an-note-thumb" });
       const img = thumbWrap.createEl("img", {
         attr: {
           src: note.thumbnailUrl,
@@ -358,11 +464,234 @@ export class NotesListPane {
       });
     }
 
-    card.addEventListener("click", () => {
+    // Mobile swipe-left-to-delete interaction (full swipe deletes immediately,
+    // partial swipe reveals the red trash button).
+    const ACTION_WIDTH = 84;
+    let swipeOffset = 0;
+    let isSwipeOpen = false;
+    let isDeleting = false;
+    let suppressNextClick = false;
+    let resetTimer: number | null = null;
+
+    const clearResetTimer = () => {
+      if (resetTimer !== null) {
+        window.clearTimeout(resetTimer);
+        resetTimer = null;
+      }
+    };
+
+    const setSurfaceOffset = (px: number, animate: boolean) => {
+      swipeOffset = px;
+      surfaceEl.style.transition = animate
+        ? "transform 240ms cubic-bezier(0.32, 0.72, 0, 1)"
+        : "none";
+      surfaceEl.style.transform =
+        px === 0 ? "" : `translate3d(${px}px, 0, 0)`;
+    };
+
+    const closeSwipe = (animate = true) => {
+      clearResetTimer();
+      isSwipeOpen = false;
+      card.removeClass("is-swipe-open");
+      card.removeClass("is-full-swipe");
+      swipeActions.setAttribute("aria-hidden", "true");
+      setSurfaceOffset(0, animate);
+      if (this.closeOpenSwipe === closeThisCard) {
+        this.closeOpenSwipe = null;
+      }
+      if (animate) {
+        resetTimer = window.setTimeout(() => {
+          resetTimer = null;
+          if (!isSwipeOpen && swipeOffset === 0) {
+            card.removeClass("is-swiping");
+            surfaceEl.style.transition = "";
+          }
+        }, 250);
+      } else {
+        card.removeClass("is-swiping");
+        surfaceEl.style.transition = "";
+      }
+    };
+
+    const closeThisCard = () => closeSwipe(true);
+
+    const commitDelete = () => {
+      if (isDeleting) return;
+      isDeleting = true;
+      clearResetTimer();
+      if (this.closeOpenSwipe === closeThisCard) {
+        this.closeOpenSwipe = null;
+      }
+      const cardHeight = card.getBoundingClientRect().height;
+      card.addClass("is-swiping");
+      card.addClass("is-full-swipe");
+      card.addClass("is-deleting");
+      card.style.height = `${cardHeight}px`;
+      setSurfaceOffset(-card.getBoundingClientRect().width, true);
+
+      window.setTimeout(() => {
+        card.style.height = "0px";
+        card.style.opacity = "0";
+      }, 150);
+
+      window.setTimeout(() => {
+        this.callbacks.onDeleteNote(note.file);
+      }, 310);
+    };
+
+    swipeDeleteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      commitDelete();
+    });
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchStartTime = 0;
+    let dragStartOffset = 0;
+    let swipeLocked: "horizontal" | "vertical" | null = null;
+    let cardWidth = 0;
+    let wasFullSwipe = false;
+
+    card.addEventListener(
+      "touchstart",
+      (e) => {
+        if (!this.callbacks.isCompactMode() || isDeleting) return;
+        if (e.touches.length !== 1) return;
+        const target = e.target as HTMLElement | null;
+        if (target?.closest(".an-note-swipe-delete")) return;
+
+        if (this.closeOpenSwipe && this.closeOpenSwipe !== closeThisCard) {
+          this.closeOpenSwipe();
+        }
+
+        const touch = e.touches[0];
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+        touchStartTime = Date.now();
+        dragStartOffset = isSwipeOpen ? -ACTION_WIDTH : 0;
+        swipeLocked = null;
+        wasFullSwipe = false;
+        cardWidth = card.getBoundingClientRect().width || window.innerWidth;
+        clearResetTimer();
+      },
+      { passive: true }
+    );
+
+    card.addEventListener(
+      "touchmove",
+      (e) => {
+        if (!this.callbacks.isCompactMode() || isDeleting) return;
+        if (e.touches.length !== 1 || swipeLocked === "vertical") return;
+
+        const touch = e.touches[0];
+        const dx = touch.clientX - touchStartX;
+        const dy = touch.clientY - touchStartY;
+
+        if (swipeLocked === null) {
+          // Leave left-edge rightward swipes for back navigation
+          if (touchStartX <= 34 && dx > 0 && !isSwipeOpen) {
+            swipeLocked = "vertical";
+            return;
+          }
+          if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+            swipeLocked = "vertical";
+            return;
+          }
+          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            // Only engage horizontal swipe if dragging left, or closing an open swipe
+            if (dx < 0 || isSwipeOpen) {
+              swipeLocked = "horizontal";
+              card.addClass("is-swiping");
+              swipeActions.setAttribute("aria-hidden", "false");
+            } else {
+              swipeLocked = "vertical";
+              return;
+            }
+          } else {
+            return;
+          }
+        }
+
+        // Prevent scroll jitter & block Obsidian's right-drawer swipe
+        e.preventDefault();
+        e.stopPropagation();
+
+        const rawOffset = dragStartOffset + dx;
+        const clamped = Math.max(-cardWidth, Math.min(0, rawOffset));
+        setSurfaceOffset(clamped, false);
+
+        const fullThreshold = Math.max(185, cardWidth * 0.54);
+        const nowFull = -clamped >= fullThreshold;
+        if (nowFull !== wasFullSwipe) {
+          wasFullSwipe = nowFull;
+          card.classList.toggle("is-full-swipe", nowFull);
+          if (nowFull && typeof navigator.vibrate === "function") {
+            try {
+              navigator.vibrate(10);
+            } catch {
+              // ignore unsupported vibrate
+            }
+          }
+        }
+      },
+      { passive: false }
+    );
+
+    const finishSwipe = (e: TouchEvent) => {
+      if (swipeLocked !== "horizontal" || isDeleting) {
+        swipeLocked = null;
+        return;
+      }
+      e.stopPropagation();
+      swipeLocked = null;
+      suppressNextClick = true;
+      window.setTimeout(() => {
+        suppressNextClick = false;
+      }, 320);
+
+      const elapsed = Math.max(1, Date.now() - touchStartTime);
+      const velocity = (swipeOffset - dragStartOffset) / elapsed; // px/ms (negative = left)
+      const fullThreshold = Math.max(185, cardWidth * 0.54);
+
+      if (
+        -swipeOffset >= fullThreshold ||
+        (velocity < -0.8 && -swipeOffset > 100)
+      ) {
+        commitDelete();
+      } else if (
+        -swipeOffset >= 44 ||
+        (velocity < -0.35 && -swipeOffset > 22)
+      ) {
+        isSwipeOpen = true;
+        card.addClass("is-swipe-open");
+        card.removeClass("is-full-swipe");
+        swipeActions.setAttribute("aria-hidden", "false");
+        setSurfaceOffset(-ACTION_WIDTH, true);
+        this.closeOpenSwipe = closeThisCard;
+      } else {
+        closeSwipe(true);
+      }
+    };
+
+    card.addEventListener("touchend", finishSwipe, { passive: true });
+    card.addEventListener("touchcancel", finishSwipe, { passive: true });
+
+    surfaceEl.addEventListener("click", () => {
+      if (suppressNextClick || isDeleting) return;
+      if (isSwipeOpen) {
+        closeSwipe(true);
+        return;
+      }
+      if (this.closeOpenSwipe) {
+        this.closeOpenSwipe();
+        return;
+      }
       this.callbacks.onSelectNote(note.file, false);
     });
 
-    card.addEventListener("dblclick", () => {
+    surfaceEl.addEventListener("dblclick", () => {
+      if (isSwipeOpen || isDeleting) return;
       this.callbacks.onSelectNote(note.file, true);
     });
 
@@ -372,6 +701,10 @@ export class NotesListPane {
     });
 
     card.addEventListener("dragstart", (e) => {
+      if (this.callbacks.isCompactMode()) {
+        e.preventDefault();
+        return;
+      }
       e.dataTransfer?.setData("text/x-an-note-path", note.path);
       e.dataTransfer?.setData("text/plain", note.title);
       if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
@@ -554,14 +887,23 @@ export class NotesListPane {
 
     menu.addSeparator();
 
-    menu.addItem((item) =>
-      item
-        .setTitle(
-          settings.sidebarCollapsed ? "Show Folders" : "Hide Folders"
-        )
-        .setIcon("panel-left")
-        .onClick(() => this.callbacks.onToggleSidebar())
-    );
+    if (this.callbacks.isCompactMode()) {
+      menu.addItem((item) =>
+        item
+          .setTitle("Open Obsidian Sidebar")
+          .setIcon("panel-left")
+          .onClick(() => this.callbacks.onOpenObsidianDrawer())
+      );
+    } else {
+      menu.addItem((item) =>
+        item
+          .setTitle(
+            settings.sidebarCollapsed ? "Show Folders" : "Hide Folders"
+          )
+          .setIcon("panel-left")
+          .onClick(() => this.callbacks.onToggleSidebar())
+      );
+    }
 
     menu.addItem((item) =>
       item

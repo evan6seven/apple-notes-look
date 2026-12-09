@@ -507,7 +507,8 @@ body.apple-notes-mode button.an-search-status-clear {
   margin-bottom: 4px;
 }
 
-.an-list-section-header:first-child {
+.an-list-section-header:first-child,
+.an-mobile-notes-large-header + .an-list-section-header {
   padding-top: 6px;
 }
 
@@ -1165,14 +1166,26 @@ body.apple-notes-mode .workspace-split.mod-root .cm-gutters {
   border: none !important;
 }
 
-/* Hide the native browser caret inside CM6 editors where drawSelection renders .cm-cursor,
-   preventing the native caret from flashing/morphing over .cm-cursor while typing. */
-body.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6 .cm-editor:has(> .cm-scroller > .cm-cursorLayer) .cm-content {
+/* Hide the native browser caret inside CM6 editors on desktop where our drawSelection
+   extension renders .cm-cursor, preventing the native caret from flashing/morphing while typing.
+   Never hide the native caret on mobile (iOS/Android), where drawSelection is disabled so native
+   touch selection handles, loupe, and caret work properly. */
+body.apple-notes-mode:not(.is-mobile):not(.an-mobile-platform) .workspace-split.mod-root .markdown-source-view.mod-cm6 .cm-editor:has(> .cm-scroller > .cm-cursorLayer) .cm-content {
   caret-color: transparent !important;
 }
 
-body.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6 .cm-editor:has(> .cm-scroller > .cm-selectionLayer) .cm-content ::selection {
+body.apple-notes-mode:not(.is-mobile):not(.an-mobile-platform) .workspace-split.mod-root .markdown-source-view.mod-cm6 .cm-editor:has(> .cm-scroller > .cm-selectionLayer) .cm-content ::selection {
   background: transparent !important;
+}
+
+/* Mobile (iOS/Android): ensure native WebKit caret is always visible in Apple Notes yellow */
+body.apple-notes-mode.is-mobile .workspace-split.mod-root .cm-content,
+body.apple-notes-mode.is-mobile .workspace-split.mod-root .cm-line,
+body.apple-notes-mode.is-mobile .workspace-split.mod-root .inline-title,
+body.apple-notes-mode.an-mobile-platform .workspace-split.mod-root .cm-content,
+body.apple-notes-mode.an-mobile-platform .workspace-split.mod-root .cm-line,
+body.apple-notes-mode.an-mobile-platform .workspace-split.mod-root .inline-title {
+  caret-color: var(--an-accent) !important;
 }
 
 /* Apple Notes thicker rounded-cap yellow blinking cursor & warm yellow selection */
@@ -1243,15 +1256,62 @@ body.apple-notes-mode .workspace-split.mod-root .metadata-container:not(:has(.me
 
 /* ==========================================================================
    Mobile & Compact Navigation Mode (iOS / Android / Narrow Windows <= 768px)
+   Strictly scoped so wide desktop 3-pane UI is completely unaffected.
    ========================================================================== */
 
 /* Hide mobile-only controls on wide desktop 3-pane layout */
 body.apple-notes-mode:not(.an-compact-mode) .an-mobile-folders-title,
+body.apple-notes-mode:not(.an-compact-mode) .an-folders-section-chevron,
+body.apple-notes-mode:not(.an-compact-mode) .an-mobile-notes-large-header,
+body.apple-notes-mode:not(.an-compact-mode) .an-mobile-subfolders-section,
+body.apple-notes-mode:not(.an-compact-mode) .an-note-swipe-actions,
 body.apple-notes-mode:not(.an-compact-mode) .an-mobile-bottom-bar,
 body.apple-notes-mode:not(.an-compact-mode) .an-folder-nav-chevron,
+body.apple-notes-mode:not(.an-compact-mode) button.an-mobile-done-btn,
 body.apple-notes-mode:not(.an-compact-mode) button.an-mobile-only-btn,
 body.apple-notes-mode:not(.an-compact-mode) button.an-mobile-back-btn {
   display: none !important;
+}
+
+body.apple-notes-mode:not(.an-compact-mode) .an-note-card-surface {
+  display: contents;
+}
+
+/* Mobile color & Liquid Glass tokens (iOS 26 Apple Notes) */
+body.apple-notes-mode.an-compact-mode {
+  --an-mobile-bg-grouped: #f2f2f7;
+  --an-mobile-card-bg: #ffffff;
+  --an-mobile-text-primary: #000000;
+  --an-mobile-text-muted: #8e8e93;
+  --an-mobile-hairline: rgba(60, 60, 67, 0.14);
+  --an-mobile-chevron: #c7c7cc;
+  --an-mobile-row-active: rgba(0, 0, 0, 0.055);
+  --an-mobile-glass-bg: rgba(255, 255, 255, 0.68);
+  --an-mobile-glass-bg-active: rgba(255, 255, 255, 0.88);
+  --an-mobile-glass-border: rgba(255, 255, 255, 0.88);
+  --an-mobile-glass-outer-ring: rgba(0, 0, 0, 0.065);
+  --an-mobile-glass-shadow:
+    0 4px 20px rgba(0, 0, 0, 0.075),
+    0 0.5px 1.5px rgba(0, 0, 0, 0.065),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.95);
+}
+
+body.apple-notes-mode.theme-dark.an-compact-mode {
+  --an-mobile-bg-grouped: #000000;
+  --an-mobile-card-bg: #1c1c1e;
+  --an-mobile-text-primary: #ffffff;
+  --an-mobile-text-muted: #8e8e93;
+  --an-mobile-hairline: rgba(84, 84, 88, 0.42);
+  --an-mobile-chevron: #5a5a5e;
+  --an-mobile-row-active: rgba(255, 255, 255, 0.08);
+  --an-mobile-glass-bg: rgba(44, 44, 46, 0.72);
+  --an-mobile-glass-bg-active: rgba(68, 68, 72, 0.88);
+  --an-mobile-glass-border: rgba(255, 255, 255, 0.16);
+  --an-mobile-glass-outer-ring: rgba(0, 0, 0, 0.45);
+  --an-mobile-glass-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.45),
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.16);
 }
 
 /* Hide desktop-only controls in compact / mobile mode */
@@ -1259,87 +1319,308 @@ body.apple-notes-mode.an-compact-mode button.an-desktop-only-btn,
 body.apple-notes-mode.an-compact-mode .an-desktop-only-wrap,
 body.apple-notes-mode.an-compact-mode .an-splitter,
 body.apple-notes-mode.an-compact-mode button.an-collapsed-sidebar-btn,
-body.apple-notes-mode.an-compact-mode .mobile-navbar {
+body.apple-notes-mode.an-compact-mode .an-notes-header .an-notes-header-title,
+body.apple-notes-mode.an-compact-mode .an-editor-toolbar > .an-glass-pill,
+body.apple-notes-mode.an-compact-mode .mobile-navbar,
+body.apple-notes-mode.an-compact-mode .workspace-drawer.mod-right,
+body.apple-notes-mode.an-compact-mode:not(.an-obsidian-drawer-open) .workspace-drawer.mod-left,
+body.apple-notes-mode.an-compact-mode:not(.an-obsidian-drawer-open) .workspace-drawer-backdrop {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/* Hide Obsidian's mobile formatting toolbar except while actively typing in the editor */
+body.apple-notes-mode.an-compact-mode:not([data-an-mobile-view="editor"]) .mobile-toolbar,
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"]:not(.an-mobile-keyboard-open) .mobile-toolbar {
+  display: none !important;
+}
+
+/* Hide our floating editor bottom bar while the soft keyboard & Obsidian toolbar are open */
+body.apple-notes-mode.an-compact-mode.an-mobile-keyboard-open .an-mobile-editor-bottom {
+  display: none !important;
+}
+
+/* Show Done button in mobile editor top bar only while editing */
+body.apple-notes-mode.an-compact-mode:not(.an-mobile-keyboard-open) button.an-mobile-done-btn {
   display: none !important;
 }
 
 /* Back chevron optical centering inside circular glass button */
 body.apple-notes-mode button.an-icon-back svg {
-  max-width: 11px;
-  max-height: 16px;
-  width: 9.5px;
+  max-width: 12px;
+  max-height: 18px;
+  width: 10.5px;
   height: auto;
   transform: translateX(-1px);
 }
 
-/* 3-level drill-down visibility (Folders -> Notes List -> Editor) */
-body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .an-shell-left {
-  display: flex !important;
-  width: 100% !important;
-  flex: 1 1 100% !important;
+body.apple-notes-mode button.an-icon-done svg {
+  max-width: 18px;
+  max-height: 16px;
+  width: 17px;
+  height: auto;
 }
 
-body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .an-folders-pane {
-  display: flex !important;
+/* 3-level drill-down navigation stack with native iOS push/pop slide transitions */
+body.apple-notes-mode.an-compact-mode .workspace {
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+body.apple-notes-mode.an-compact-mode .an-shell-left {
+  position: absolute !important;
+  inset: 0 !important;
   width: 100% !important;
-  flex: 1 1 100% !important;
-  position: relative;
+  height: 100% !important;
+  display: block !important;
+  overflow: hidden !important;
+  z-index: 2 !important;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folders-pane,
+body.apple-notes-mode.an-compact-mode .an-notes-pane,
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  display: flex !important;
+  will-change: transform;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folders-pane {
+  z-index: 1;
+  background: var(--an-mobile-bg-grouped);
+}
+
+body.apple-notes-mode.an-compact-mode .an-notes-pane {
+  z-index: 2;
+  background: var(--an-mobile-bg-grouped);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.08);
+}
+
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root {
+  z-index: 3 !important;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.08);
+}
+
+body.theme-dark.apple-notes-mode.an-compact-mode .an-notes-pane,
+body.theme-dark.apple-notes-mode.an-compact-mode .workspace-split.mod-root {
+  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.45);
+}
+
+/* Subtle iOS dimming veil on panes pushed beneath the active column */
+body.apple-notes-mode.an-compact-mode .an-folders-pane::before,
+body.apple-notes-mode.an-compact-mode .an-notes-pane::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.08);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+
+body.theme-dark.apple-notes-mode.an-compact-mode .an-folders-pane::before,
+body.theme-dark.apple-notes-mode.an-compact-mode .an-notes-pane::before {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-folders-pane,
+body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-notes-pane,
+body.apple-notes-mode.an-compact-mode.an-transitions-ready .workspace-split.mod-root {
+  transition:
+    transform 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s linear 320ms;
+}
+
+body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-folders-pane::before,
+body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-notes-pane::before {
+  transition: opacity 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* View 1: Folders active */
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .an-folders-pane {
+  transform: translate3d(0, 0, 0);
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s, 0s;
 }
 
 body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .an-notes-pane,
 body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .workspace-split.mod-root {
-  display: none !important;
+  transform: translate3d(100%, 0, 0);
+  visibility: hidden;
+  pointer-events: none;
 }
 
-body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .an-shell-left {
-  display: flex !important;
-  width: 100% !important;
-  flex: 1 1 100% !important;
+/* View 2: Notes List active */
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .an-folders-pane {
+  transform: translate3d(-28%, 0, 0);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .an-folders-pane::before {
+  opacity: 1;
 }
 
 body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .an-notes-pane {
-  display: flex !important;
-  width: 100% !important;
-  flex: 1 1 100% !important;
-  position: relative;
+  transform: translate3d(0, 0, 0);
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s, 0s;
 }
 
-body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .an-folders-pane,
 body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .workspace-split.mod-root {
-  display: none !important;
+  transform: translate3d(100%, 0, 0);
+  visibility: hidden;
+  pointer-events: none;
 }
 
-body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"] .an-shell-left {
-  display: none !important;
+/* View 3: Editor active */
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"] .an-folders-pane,
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"] .an-notes-pane {
+  transform: translate3d(-28%, 0, 0);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"] .an-folders-pane::before,
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"] .an-notes-pane::before {
+  opacity: 1;
 }
 
 body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"] .workspace-split.mod-root {
-  display: flex !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  flex: 1 1 100% !important;
+  transform: translate3d(0, 0, 0);
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s, 0s;
 }
 
-/* Compact / iOS Headers with safe-area support */
+@media (prefers-reduced-motion: reduce) {
+  body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-folders-pane,
+  body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-notes-pane,
+  body.apple-notes-mode.an-compact-mode.an-transitions-ready .workspace-split.mod-root,
+  body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-folders-pane::before,
+  body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-notes-pane::before {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}
+
+/* iOS 26 Liquid Glass button & pill proportions in Compact / Mobile Mode */
+body.apple-notes-mode.an-compact-mode button.an-glass-circle {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  border: 1px solid var(--an-mobile-glass-border) !important;
+  background: var(--an-mobile-glass-bg) !important;
+  background-color: var(--an-mobile-glass-bg) !important;
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--an-mobile-glass-shadow), 0 0 0 0.5px var(--an-mobile-glass-outer-ring) !important;
+}
+
+body.apple-notes-mode.an-compact-mode button.an-glass-circle:active {
+  background: var(--an-mobile-glass-bg-active) !important;
+  background-color: var(--an-mobile-glass-bg-active) !important;
+  transform: scale(0.94);
+}
+
+body.apple-notes-mode.an-compact-mode .an-glass-pill {
+  height: 44px;
+  padding: 0 7px;
+  gap: 2px;
+  border: 1px solid var(--an-mobile-glass-border);
+  background: var(--an-mobile-glass-bg);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--an-mobile-glass-shadow), 0 0 0 0.5px var(--an-mobile-glass-outer-ring);
+}
+
+body.apple-notes-mode.an-compact-mode button.an-pill-btn {
+  height: 36px !important;
+  min-width: 40px !important;
+  padding: 0 11px !important;
+}
+
+body.apple-notes-mode.an-compact-mode button.an-icon-folder-plus svg {
+  max-width: 24px;
+  max-height: 19px;
+  width: 23px;
+}
+
+body.apple-notes-mode.an-compact-mode button.an-icon-more svg {
+  max-width: 18px;
+  max-height: 6px;
+  width: 17px;
+}
+
+body.apple-notes-mode.an-compact-mode button.an-icon-compose svg {
+  max-width: 20px;
+  max-height: 20px;
+  width: 19.5px;
+}
+
+/* Floating translucent top bars with iOS safe-area support */
 body.apple-notes-mode.an-compact-mode .an-folders-header {
-  justify-content: space-between;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  justify-content: flex-end;
   height: auto;
-  min-height: calc(56px + env(safe-area-inset-top, 0px));
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px 16px;
+  min-height: calc(52px + env(safe-area-inset-top, 0px));
+  padding: calc(4px + env(safe-area-inset-top, 0px)) 16px 8px 16px;
+  background: transparent;
+  pointer-events: none;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folders-header-actions {
+  gap: 10px;
+  pointer-events: auto;
 }
 
 body.apple-notes-mode.an-compact-mode .an-notes-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  justify-content: space-between;
   height: auto;
-  min-height: calc(56px + env(safe-area-inset-top, 0px));
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px 16px;
-  gap: 10px;
+  min-height: calc(52px + env(safe-area-inset-top, 0px));
+  padding: calc(4px + env(safe-area-inset-top, 0px)) 16px 8px 16px;
+  background: transparent;
+  pointer-events: none;
+}
+
+body.apple-notes-mode.an-compact-mode .an-notes-header > * {
+  pointer-events: auto;
 }
 
 body.apple-notes-mode.an-compact-mode .workspace-split.mod-root > .an-editor-toolbar {
   height: auto !important;
-  min-height: calc(56px + env(safe-area-inset-top, 0px)) !important;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px 14px !important;
-  gap: 8px !important;
+  min-height: calc(52px + env(safe-area-inset-top, 0px)) !important;
+  padding: calc(4px + env(safe-area-inset-top, 0px)) 16px 8px 16px !important;
+  gap: 10px !important;
+  pointer-events: none !important;
+  background: linear-gradient(
+    to bottom,
+    var(--an-bg-editor) 50%,
+    rgba(255, 255, 255, 0) 100%
+  ) !important;
+}
+
+body.theme-dark.apple-notes-mode.an-compact-mode .workspace-split.mod-root > .an-editor-toolbar {
+  background: linear-gradient(
+    to bottom,
+    var(--an-bg-editor) 50%,
+    rgba(30, 30, 30, 0) 100%
+  ) !important;
 }
 
 /* Narrow macOS desktop window traffic light clearance */
@@ -1349,80 +1630,402 @@ body.apple-notes-mode.an-compact-mode.is-hidden-frameless.mod-macos .workspace-s
   padding-left: 82px !important;
 }
 
-.an-mobile-folders-title {
+/* ==========================================================================
+   Mobile Folders Screen (iOS 26 Large Title + Inset Grouped White Card)
+   ========================================================================== */
+
+body.apple-notes-mode.an-compact-mode .an-folders-scroll {
+  padding: calc(62px + env(safe-area-inset-top, 0px)) 16px calc(90px + env(safe-area-inset-bottom, 0px)) 16px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-mobile-folders-title {
+  font-family: var(--an-font-display);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--an-mobile-text-primary);
+  padding: 2px 4px 14px 4px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folders-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 10px 4px;
+  cursor: pointer;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folders-section-title {
   font-family: var(--an-font-display);
   font-size: 20px;
   font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--an-text-primary);
-  margin-right: auto;
+  letter-spacing: -0.015em;
+  color: var(--an-mobile-text-primary);
+  padding: 0;
 }
 
-/* Touch-friendly Folders & Notes Lists in Compact Mode */
-body.apple-notes-mode.an-compact-mode .an-folders-scroll {
-  padding: 4px 14px calc(86px + env(safe-area-inset-bottom, 0px)) 14px;
+.an-folders-section-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--an-mobile-text-muted);
+  transition: transform 150ms ease;
+}
+
+.an-folders-section-chevron svg {
+  width: 13px;
+  height: 8px;
+}
+
+.an-folders-section-chevron.is-collapsed {
+  transform: rotate(-90deg);
+}
+
+body.apple-notes-mode.an-compact-mode .an-folders-list-group {
+  background: var(--an-mobile-card-bg);
+  border-radius: 26px;
+  overflow: hidden;
 }
 
 body.apple-notes-mode.an-compact-mode .an-folder-row {
-  height: 44px;
-  font-size: 15.5px;
-  padding: 0 12px 0 8px;
-  border-radius: 12px;
+  position: relative;
+  height: 50px;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--an-mobile-text-primary);
+  padding: 0 16px 0 calc(20px + var(--an-folder-depth, 0) * 24px) !important;
+  gap: 12px;
+  border-radius: 0;
+  background: transparent;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folder-row:hover {
+  background: transparent;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folder-row.is-selected {
+  background: transparent;
+  font-weight: 400;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folder-row:active {
+  background: var(--an-mobile-row-active);
+}
+
+body.apple-notes-mode.an-compact-mode .an-folder-row::after {
+  content: "";
+  position: absolute;
+  left: calc(56px + var(--an-folder-depth, 0) * 24px);
+  right: 16px;
+  bottom: 0;
+  height: 0.5px;
+  background: var(--an-mobile-hairline);
+  pointer-events: none;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folder-row:last-child::after {
+  opacity: 0;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folder-chevron {
+  display: none;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folder-icon {
+  width: 24px;
+  height: 22px;
+  flex: 0 0 24px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folder-icon svg {
+  width: 22.5px;
+  max-height: 19.5px;
 }
 
 body.apple-notes-mode.an-compact-mode .an-folder-count {
-  font-size: 14.5px;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--an-mobile-text-muted);
 }
 
 .an-folder-nav-chevron {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--an-text-muted);
-  opacity: 0.55;
-  margin-left: 4px;
+  color: var(--an-mobile-chevron, var(--an-text-muted));
+  opacity: 1;
+  margin-left: 6px;
   flex: 0 0 auto;
 }
 
 .an-folder-nav-chevron svg {
-  width: 6.5px;
-  height: 10px;
+  width: 7.5px;
+  height: 12px;
 }
 
+/* ==========================================================================
+   Mobile Notes List Screen (iOS 26 Large Title + Inset Grouped White Cards)
+   ========================================================================== */
+
 body.apple-notes-mode.an-compact-mode .an-notes-scroll {
-  padding: 0 14px calc(86px + env(safe-area-inset-bottom, 0px)) 14px;
+  padding: calc(62px + env(safe-area-inset-top, 0px)) 16px calc(90px + env(safe-area-inset-bottom, 0px)) 16px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-mobile-notes-large-header {
+  padding: 2px 4px 6px 4px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-mobile-notes-large-title {
+  font-family: var(--an-font-display);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--an-mobile-text-primary);
+}
+
+body.apple-notes-mode.an-compact-mode .an-mobile-notes-large-count {
+  font-family: var(--an-font-ui);
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--an-mobile-text-muted);
+  margin-top: 2px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-list-section-header {
+  padding: 22px 8px 8px 4px;
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+body.apple-notes-mode.an-compact-mode .an-mobile-notes-large-header + .an-list-section-header,
+body.apple-notes-mode.an-compact-mode .an-mobile-notes-large-header + .an-mobile-subfolders-section .an-list-section-header {
+  padding-top: 14px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-mobile-subfolders-section {
+  margin-bottom: 4px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-list-section-title {
+  font-family: var(--an-font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--an-mobile-text-primary);
+}
+
+body.apple-notes-mode.an-compact-mode .an-list-section-chevron svg {
+  width: 13px;
+  height: 8px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-list-group {
+  background: var(--an-mobile-card-bg);
+  border-radius: 24px;
+  overflow: hidden;
+  margin-bottom: 4px;
 }
 
 body.apple-notes-mode.an-compact-mode .an-note-card {
-  padding: 12px 14px;
+  position: relative;
+  display: block;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+  transition: height 180ms cubic-bezier(0.32, 0.72, 0, 1), opacity 160ms ease;
 }
 
-body.apple-notes-mode.an-compact-mode .an-note-title {
-  font-size: 15px;
+body.apple-notes-mode.an-compact-mode .an-note-card-surface {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 20px;
+  background: var(--an-mobile-card-bg);
+  will-change: transform;
+  transition: background 90ms ease;
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-card:hover:not(.is-selected),
+body.apple-notes-mode.an-compact-mode .an-note-card.is-selected {
+  background: transparent;
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-card:not(.is-swiping):active .an-note-card-surface {
+  background: var(--an-mobile-row-active);
+}
+
+/* Mobile swipe-left destructive delete action */
+body.apple-notes-mode.an-compact-mode .an-note-swipe-actions {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  background: #ff3b30;
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.theme-dark.apple-notes-mode.an-compact-mode .an-note-swipe-actions {
+  background: #ff453a;
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-card.is-swiping .an-note-swipe-actions,
+body.apple-notes-mode.an-compact-mode .an-note-card.is-swipe-open .an-note-swipe-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.apple-notes-mode.an-compact-mode button.an-note-swipe-delete {
+  appearance: none;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #ffffff !important;
+  width: 84px !important;
+  min-width: 84px !important;
+  height: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+  transition: width 180ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-card.is-full-swipe .an-note-swipe-actions {
+  justify-content: flex-start;
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-card.is-full-swipe button.an-note-swipe-delete {
+  width: 84px !important;
+}
+
+body.apple-notes-mode.an-compact-mode .an-swipe-trash-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-card.is-full-swipe .an-swipe-trash-icon {
+  transform: scale(1.16);
+}
+
+body.apple-notes-mode.an-compact-mode .an-swipe-trash-icon svg {
+  width: 21px;
+  height: 24px;
+  display: block;
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-card::after {
+  left: 20px;
+  right: 20px;
+  height: 0.5px;
+  z-index: 3;
+  background: var(--an-mobile-hairline);
+  opacity: 1;
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-card.is-selected::after,
+body.apple-notes-mode.an-compact-mode .an-note-card:has(+ .an-note-card.is-selected)::after {
+  opacity: 1;
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-card.is-swiping::after,
+body.apple-notes-mode.an-compact-mode .an-note-card.is-swipe-open::after,
+body.apple-notes-mode.an-compact-mode .an-note-card:last-child::after {
+  opacity: 0;
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-title,
+body.apple-notes-mode.an-compact-mode .an-note-card.is-selected .an-note-title {
+  font-size: 16.5px;
+  font-weight: 600;
+  color: var(--an-mobile-text-primary);
+  line-height: 1.3;
 }
 
 body.apple-notes-mode.an-compact-mode .an-note-meta {
-  font-size: 13.5px;
+  font-size: 15px;
+  gap: 8px;
+  margin-top: 1px;
 }
 
-body.apple-notes-mode.an-compact-mode .an-note-folder {
-  font-size: 12.5px;
+body.apple-notes-mode.an-compact-mode .an-note-date,
+body.apple-notes-mode.an-compact-mode .an-note-card.is-selected .an-note-date,
+body.apple-notes-mode.an-compact-mode .an-note-snippet,
+body.apple-notes-mode.an-compact-mode .an-note-card.is-selected .an-note-snippet {
+  font-weight: 400;
+  color: var(--an-mobile-text-muted);
 }
 
-/* Editor padding in Compact / Mobile Mode */
+body.apple-notes-mode.an-compact-mode .an-note-folder,
+body.apple-notes-mode.an-compact-mode .an-note-card.is-selected .an-note-folder {
+  font-size: 13px;
+  color: var(--an-mobile-text-muted);
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-card.is-selected .an-base-icon {
+  color: var(--an-accent-strong);
+}
+
+/* ==========================================================================
+   Mobile Editor Screen (iOS 26 Typography, Padding & Floating Bottom Pill)
+   ========================================================================== */
+
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root {
+  --font-text-size: 17px;
+  --line-height-normal: 1.46;
+  --inline-title-size: 28px;
+  --inline-title-weight: 700;
+  --inline-title-line-height: 1.2;
+  --inline-title-margin-bottom: 14px;
+  --h1-size: 22px;
+  --h2-size: 17px;
+  --h3-size: 17px;
+  --h4-size: 17px;
+  --h5-size: 17px;
+  --h6-size: 17px;
+  --an-editor-text: #3a3a3c;
+}
+
+body.theme-dark.apple-notes-mode.an-compact-mode .workspace-split.mod-root {
+  --an-editor-text: #f2f2f7;
+}
+
 body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-source-view.mod-cm6 .cm-scroller,
 body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-reading-view .markdown-preview-view {
-  padding-top: calc(60px + env(safe-area-inset-top, 0px)) !important;
+  padding-top: calc(54px + env(safe-area-inset-top, 0px)) !important;
   padding-left: 20px !important;
   padding-right: 20px !important;
-  padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .an-editor-date-header {
+  font-size: 12.5px;
+  margin-bottom: 8px;
 }
 
 body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .workspace-leaf-content[data-type="bases"] > .view-content {
-  padding-top: calc(60px + env(safe-area-inset-top, 0px)) !important;
+  padding-top: calc(54px + env(safe-area-inset-top, 0px)) !important;
 }
 
-/* Mobile Floating Liquid Glass Bottom Bar (Search + Compose) */
+/* Mobile Floating Liquid Glass Bottom Bar (Folders, Notes & Editor) */
 .an-mobile-bottom-bar {
   position: absolute;
   left: 0;
@@ -1430,40 +2033,31 @@ body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .workspace-leaf-
   bottom: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)) 16px;
+  gap: 12px;
+  padding: 8px 16px calc(4px + env(safe-area-inset-bottom, 0px)) 16px;
   pointer-events: none;
-  z-index: 20;
-  background: linear-gradient(
-    to top,
-    var(--an-bg-list) 55%,
-    rgba(255, 255, 255, 0) 100%
-  );
+  z-index: 25;
+  background: transparent;
 }
 
-body.theme-dark.apple-notes-mode .an-mobile-bottom-bar {
-  background: linear-gradient(
-    to top,
-    var(--an-bg-list) 55%,
-    rgba(30, 30, 30, 0) 100%
-  );
-}
-
-.an-mobile-folders-bottom {
-  justify-content: flex-end;
-  background: linear-gradient(
-    to top,
-    var(--an-bg-sidebar) 55%,
-    rgba(243, 243, 245, 0) 100%
-  );
-}
-
-body.theme-dark.apple-notes-mode .an-mobile-folders-bottom {
-  background: linear-gradient(
-    to top,
-    var(--an-bg-sidebar) 55%,
-    rgba(37, 37, 39, 0) 100%
-  );
+/* Override Obsidian's .workspace-split.mod-vertical > * flex/layout rules on the editor bottom bar */
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root > .an-mobile-editor-bottom {
+  position: absolute !important;
+  top: auto !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  flex: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 8px 16px calc(4px + env(safe-area-inset-bottom, 0px)) 16px !important;
+  box-sizing: border-box !important;
+  pointer-events: none !important;
+  z-index: 25 !important;
+  background: transparent !important;
 }
 
 .an-mobile-bottom-bar > * {
@@ -1476,19 +2070,33 @@ body.theme-dark.apple-notes-mode .an-mobile-folders-bottom {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 10px 0 14px;
+  height: 46px;
+  padding: 0 12px 0 15px;
   border-radius: 999px;
   corner-shape: round;
-  border: 1px solid var(--an-glass-border);
-  background: var(--an-glass-bg);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  box-shadow: var(--an-glass-shadow), 0 0 0 0.5px var(--an-glass-outer-ring);
+  border: 1px solid var(--an-mobile-glass-border, var(--an-glass-border));
+  background: var(--an-mobile-glass-bg, var(--an-glass-bg));
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  box-shadow: var(--an-mobile-glass-shadow, var(--an-glass-shadow)), 0 0 0 0.5px var(--an-mobile-glass-outer-ring, var(--an-glass-outer-ring));
+}
+
+.an-mobile-search-pill .an-search-inline-icon {
+  color: var(--an-glass-icon);
+}
+
+.an-mobile-search-pill .an-search-inline-icon svg {
+  width: 17px;
+  height: 17px;
 }
 
 .an-mobile-search-pill .an-search-input {
-  font-size: 14.5px;
+  font-size: 17px;
+  color: var(--an-mobile-text-primary, var(--an-text-primary));
+}
+
+.an-mobile-search-pill .an-search-input::placeholder {
+  color: var(--an-mobile-text-muted, var(--an-text-muted));
 }
 
 body.apple-notes-mode button.an-mobile-search-clear {
@@ -1500,7 +2108,37 @@ body.apple-notes-mode button.an-mobile-search-clear.is-visible {
 }
 
 body.apple-notes-mode.an-compact-mode .an-mobile-bottom-bar button.an-glass-circle {
-  width: 40px !important;
-  height: 40px !important;
-  min-width: 40px !important;
+  width: 46px !important;
+  height: 46px !important;
+  min-width: 46px !important;
+}
+
+body.apple-notes-mode.an-compact-mode .an-mobile-editor-pill {
+  height: 46px;
+  padding: 0 10px;
+  gap: 6px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-mobile-editor-pill button.an-pill-btn {
+  height: 36px !important;
+  min-width: 42px !important;
+  padding: 0 11px !important;
+}
+
+body.apple-notes-mode.an-compact-mode .an-mobile-editor-pill button.an-icon-checklist svg {
+  max-width: 22px;
+  max-height: 20px;
+  width: 21px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-mobile-editor-pill button.an-icon-table svg {
+  max-width: 22px;
+  max-height: 19px;
+  width: 21.5px;
+}
+
+body.apple-notes-mode.an-compact-mode .an-mobile-editor-pill button.an-icon-attach svg {
+  max-width: 20px;
+  max-height: 21px;
+  height: 20px;
 }

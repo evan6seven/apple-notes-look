@@ -15,7 +15,10 @@ export interface FoldersPaneCallbacks {
   onCreateNoteInFolder: (folder: TFolder | null) => void;
   onMoveNoteToFolder: (notePath: string, folder: TFolder) => void;
   onToggleFolderCollapse: (folderPath: string) => void;
+  onSearchFromFolders: (query: string) => void;
+  onOpenObsidianDrawer: () => void;
   onExitAppleNotesMode: () => void;
+  isCompactMode: () => boolean;
 }
 
 export class FoldersPane {
@@ -25,6 +28,7 @@ export class FoldersPane {
   private getSettings: () => AppleNotesSettings;
   private callbacks: FoldersPaneCallbacks;
   private scrollEl: HTMLElement;
+  private accountCollapsed = false;
 
   constructor(
     app: App,
@@ -41,7 +45,6 @@ export class FoldersPane {
     this.el.className = "an-folders-pane";
 
     const headerEl = this.el.createDiv({ cls: "an-folders-header" });
-    headerEl.createDiv({ cls: "an-mobile-folders-title", text: "Folders" });
 
     const actionsEl = headerEl.createDiv({ cls: "an-folders-header-actions" });
 
@@ -70,10 +73,36 @@ export class FoldersPane {
 
     this.scrollEl = this.el.createDiv({ cls: "an-folders-scroll" });
 
-    // Mobile bottom bar with floating New Note button
+    // Mobile floating bottom bar: Liquid Glass Search pill + New Note button
     const bottomBar = this.el.createDiv({
       cls: "an-mobile-bottom-bar an-mobile-folders-bottom",
     });
+
+    const searchPill = bottomBar.createDiv({ cls: "an-mobile-search-pill" });
+    const searchIcon = searchPill.createSpan({ cls: "an-search-inline-icon" });
+    setSvgIcon(searchIcon, ICONS.search);
+
+    const searchInput = searchPill.createEl("input", {
+      type: "text",
+      cls: "an-search-input",
+      attr: { placeholder: "Search" },
+    });
+    searchInput.addEventListener("input", () => {
+      const val = searchInput.value;
+      if (val.length > 0) {
+        searchInput.value = "";
+        this.callbacks.onSearchFromFolders(val);
+      }
+    });
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const val = searchInput.value;
+        searchInput.value = "";
+        this.callbacks.onSearchFromFolders(val);
+      }
+    });
+
     const composeBtn = bottomBar.createEl("button", {
       cls: "an-glass-circle an-icon-compose",
       attr: { "aria-label": "New Note", title: "New Note" },
@@ -101,6 +130,12 @@ export class FoldersPane {
     menu.addSeparator();
     menu.addItem((item) =>
       item
+        .setTitle("Open Obsidian Sidebar")
+        .setIcon("panel-left")
+        .onClick(() => this.callbacks.onOpenObsidianDrawer())
+    );
+    menu.addItem((item) =>
+      item
         .setTitle("Switch to Standard Obsidian")
         .setIcon("layout-dashboard")
         .onClick(() => this.callbacks.onExitAppleNotesMode())
@@ -113,45 +148,79 @@ export class FoldersPane {
     const scrollTop = this.scrollEl.scrollTop;
     this.scrollEl.empty();
 
+    // Mobile-only large title ("Folders"), hidden on desktop
+    this.scrollEl.createDiv({
+      cls: "an-mobile-folders-title",
+      text: "Folders",
+    });
+
     const sectionLabel =
       settings.accountLabel.trim() || this.app.vault.getName() || "Notes";
-    this.scrollEl.createDiv({
+    const sectionHeader = this.scrollEl.createDiv({
+      cls: "an-folders-section-header",
+    });
+    sectionHeader.createDiv({
       cls: "an-folders-section-title",
       text: sectionLabel,
+    });
+    const sectionChevron = sectionHeader.createSpan({
+      cls: `an-folders-section-chevron${this.accountCollapsed ? " is-collapsed" : ""}`,
+    });
+    setSvgIcon(sectionChevron, ICONS.chevronDown);
+    sectionHeader.addEventListener("click", () => {
+      if (!document.body.classList.contains("an-compact-mode")) return;
+      this.accountCollapsed = !this.accountCollapsed;
+      this.render();
     });
 
     const tree = this.index.getFolderTree();
     const collapsed = new Set(settings.collapsedFolders);
+    const isCompact = this.callbacks.isCompactMode();
 
-    const renderNodes = (nodes: FolderTreeItem[]) => {
-      for (const node of nodes) {
-        this.renderRow(node, collapsed);
-        if (node.hasChildren && !collapsed.has(node.id)) {
-          renderNodes(node.children);
+    if (!this.accountCollapsed) {
+      const listGroupEl = this.scrollEl.createDiv({
+        cls: "an-folders-list-group",
+      });
+
+      const renderNodes = (nodes: FolderTreeItem[]) => {
+        for (const node of nodes) {
+          this.renderRow(listGroupEl, node, collapsed, isCompact);
+          // On mobile/compact mode, nested subfolders live on the next screen
+          // (inside the parent folder's Notes List) instead of inline disclosure trees.
+          if (!isCompact && node.hasChildren && !collapsed.has(node.id)) {
+            renderNodes(node.children);
+          }
         }
-      }
-    };
+      };
 
-    renderNodes(tree);
+      renderNodes(tree);
+    }
+
     this.scrollEl.scrollTop = scrollTop;
   }
 
-  private renderRow(node: FolderTreeItem, collapsed: Set<string>): void {
+  private renderRow(
+    container: HTMLElement,
+    node: FolderTreeItem,
+    collapsed: Set<string>,
+    isCompact: boolean
+  ): void {
     const settings = this.getSettings();
     const isSelected = settings.selectedFolderId === node.id;
 
-    const row = this.scrollEl.createDiv({
+    const row = container.createDiv({
       cls: `an-folder-row${isSelected ? " is-selected" : ""}`,
       attr: { "data-folder-id": node.id },
     });
 
-    if (node.depth > 0) {
+    if (!isCompact && node.depth > 0) {
+      row.style.setProperty("--an-folder-depth", String(node.depth));
       row.style.paddingLeft = `${10 + node.depth * 16}px`;
     }
 
-    // Disclosure chevron
+    // Disclosure chevron (desktop 3-pane tree only)
     const chevronEl = row.createSpan({ cls: "an-folder-chevron" });
-    if (node.hasChildren) {
+    if (!isCompact && node.hasChildren) {
       chevronEl.addClass("has-children");
       if (!collapsed.has(node.id)) {
         chevronEl.addClass("is-expanded");

@@ -477,6 +477,68 @@ export class NoteIndex {
     return folderId.split("/").pop() || settings.allNotesLabel || "All Notes";
   }
 
+  getDirectSubfolders(folderId: string): FolderTreeItem[] {
+    if (folderId === FOLDER_ALL_ID || folderId === FOLDER_ROOT_ID) return [];
+    const af = this.app.vault.getAbstractFileByPath(folderId);
+    if (!(af instanceof TFolder)) return [];
+
+    const settings = this.getSettings();
+    const subFolders = af.children
+      .filter((c): c is TFolder => c instanceof TFolder)
+      .filter((c) => !this.isFolderExcluded(c.path))
+      .sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { numeric: true })
+      );
+
+    if (subFolders.length === 0) return [];
+
+    const directCounts = new Map<string, number>();
+    const recursiveCounts = new Map<string, number>();
+    for (const note of this.notes.values()) {
+      if (!note.folderPath) continue;
+      directCounts.set(
+        note.folderPath,
+        (directCounts.get(note.folderPath) ?? 0) + 1
+      );
+      const segments = note.folderPath.split("/");
+      let acc = "";
+      for (const seg of segments) {
+        acc = acc ? `${acc}/${seg}` : seg;
+        recursiveCounts.set(acc, (recursiveCounts.get(acc) ?? 0) + 1);
+      }
+    }
+
+    return subFolders.map((folder) => {
+      const hasChildren = folder.children.some(
+        (c) => c instanceof TFolder && !this.isFolderExcluded(c.path)
+      );
+      const count = settings.includeSubfolderNotes
+        ? recursiveCounts.get(folder.path) ?? 0
+        : directCounts.get(folder.path) ?? 0;
+
+      return {
+        id: folder.path,
+        name: folder.name,
+        folder,
+        count,
+        depth: 0,
+        isVirtual: false,
+        hasChildren,
+        children: [],
+      };
+    });
+  }
+
+  getParentFolderId(folderId: string): string | null {
+    if (folderId === FOLDER_ALL_ID || folderId === FOLDER_ROOT_ID) return null;
+    const af = this.app.vault.getAbstractFileByPath(folderId);
+    if (!(af instanceof TFolder)) return null;
+    if (af.parent && !af.parent.isRoot()) {
+      return af.parent.path;
+    }
+    return null;
+  }
+
   async togglePin(file: TFile): Promise<boolean> {
     if (file.extension === "base") {
       const cur = new Set(this.getSettings().pinnedNonMarkdownPaths);

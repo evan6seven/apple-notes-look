@@ -14,17 +14,20 @@ export interface EditorChromeCallbacks {
   onSearchChange: (query: string) => void;
   onToggleSidebar: () => void;
   onUpdateSettings: (partial: Partial<AppleNotesSettings>) => void;
+  onOpenObsidianDrawer: () => void;
   onExitAppleNotesMode: () => void;
 }
 
 export class EditorChrome {
   readonly toolbarEl: HTMLElement;
+  readonly mobileBottomBarEl: HTMLElement;
   private app: App;
   private index: NoteIndex;
   private getSettings: () => AppleNotesSettings;
   private callbacks: EditorChromeCallbacks;
 
   private centerPillEl: HTMLElement;
+  private mobileEditorPillEl: HTMLElement;
   private searchWrapEl: HTMLElement;
   private searchInputEl: HTMLInputElement;
   private searchExpanded = false;
@@ -84,7 +87,7 @@ export class EditorChrome {
     setSvgIcon(attachBtn, ICONS.paperclip);
     attachBtn.addEventListener("click", () => this.triggerFileAttach());
 
-    // Right: More (...) + Search
+    // Right: More (...) + Search (desktop) | More (...) + Done (mobile)
     const rightGroup = this.toolbarEl.createDiv({
       cls: "an-toolbar-group an-toolbar-right",
     });
@@ -96,14 +99,18 @@ export class EditorChrome {
     setSvgIcon(moreBtn, ICONS.more);
     moreBtn.addEventListener("click", (e) => this.openNoteMenu(e));
 
-    const mobileComposeBtn = rightGroup.createEl("button", {
-      cls: "an-glass-circle an-icon-compose an-mobile-only-btn",
-      attr: { "aria-label": "New Note", title: "New Note" },
+    // Mobile-only Done button shown while keyboard is open
+    const mobileDoneBtn = rightGroup.createEl("button", {
+      cls: "an-glass-circle an-icon-done an-mobile-done-btn",
+      attr: { "aria-label": "Done Editing", title: "Done" },
     });
-    setSvgIcon(mobileComposeBtn, ICONS.compose);
-    mobileComposeBtn.addEventListener("click", () =>
-      this.callbacks.onCreateNote()
-    );
+    setSvgIcon(mobileDoneBtn, ICONS.checkmark);
+    mobileDoneBtn.addEventListener("click", () => {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      document.body.removeClass("an-mobile-keyboard-open");
+    });
 
     this.searchWrapEl = rightGroup.createDiv({
       cls: "an-search-pill-wrap an-desktop-only-wrap",
@@ -143,10 +150,73 @@ export class EditorChrome {
     });
     setSvgIcon(closeSearchBtn, ICONS.close);
     closeSearchBtn.addEventListener("click", () => this.clearAndCloseSearch());
+
+    // Mobile-only floating bottom bar (Checklist / Table / Attach pill + Compose button)
+    this.mobileBottomBarEl = document.createElement("div");
+    this.mobileBottomBarEl.className =
+      "an-mobile-bottom-bar an-mobile-editor-bottom";
+
+    this.mobileEditorPillEl = this.mobileBottomBarEl.createDiv({
+      cls: "an-glass-pill an-mobile-editor-pill",
+    });
+
+    const mChecklistBtn = this.mobileEditorPillEl.createEl("button", {
+      cls: "an-pill-btn an-icon-checklist",
+      attr: { "aria-label": "Checklist", title: "Toggle Checklist" },
+    });
+    setSvgIcon(mChecklistBtn, ICONS.checklist);
+    mChecklistBtn.addEventListener("click", () => this.toggleChecklist());
+
+    const mTableBtn = this.mobileEditorPillEl.createEl("button", {
+      cls: "an-pill-btn an-icon-table",
+      attr: { "aria-label": "Insert Table", title: "Insert Table" },
+    });
+    setSvgIcon(mTableBtn, ICONS.table);
+    mTableBtn.addEventListener("click", () => this.insertTable());
+
+    const mAttachBtn = this.mobileEditorPillEl.createEl("button", {
+      cls: "an-pill-btn an-icon-attach",
+      attr: { "aria-label": "Attach File", title: "Attach File" },
+    });
+    setSvgIcon(mAttachBtn, ICONS.paperclip);
+    mAttachBtn.addEventListener("click", () => this.triggerFileAttach());
+
+    const mComposeBtn = this.mobileBottomBarEl.createEl("button", {
+      cls: "an-glass-circle an-icon-compose",
+      attr: { "aria-label": "New Note", title: "New Note" },
+    });
+    setSvgIcon(mComposeBtn, ICONS.compose);
+    mComposeBtn.addEventListener("click", () => this.callbacks.onCreateNote());
   }
 
   setMarkdownToolbarVisible(visible: boolean): void {
     this.centerPillEl.classList.toggle("is-hidden", !visible);
+    this.mobileEditorPillEl.classList.toggle("is-hidden", !visible);
+  }
+
+  private async shareActiveNote(): Promise<void> {
+    const mdView = this.getActiveMarkdownView();
+    const file = this.app.workspace.getActiveFile() ?? mdView?.file ?? null;
+    if (!file) return;
+    try {
+      const content = await this.app.vault.cachedRead(file);
+      const nav = navigator as Navigator & {
+        share?: (data: { title?: string; text?: string }) => Promise<void>;
+      };
+      if (typeof nav.share === "function") {
+        await nav.share({
+          title: file.basename,
+          text: content || file.basename,
+        });
+        return;
+      }
+      await navigator.clipboard.writeText(content || file.basename);
+      new Notice("Copied note to clipboard");
+    } catch (err) {
+      // Ignore user-cancelled share sheets
+      if (err instanceof Error && err.name === "AbortError") return;
+      new Notice("Could not share note");
+    }
   }
 
   openSearch(): void {
@@ -180,6 +250,7 @@ export class EditorChrome {
   destroy(): void {
     this.removeAllDateHeaders();
     this.toolbarEl.remove();
+    this.mobileBottomBarEl.remove();
   }
 
   updateDateHeaderForActiveView(): void {
@@ -366,6 +437,15 @@ export class EditorChrome {
           .onClick(() => this.callbacks.onDuplicateNote(file))
       );
 
+      if (document.body.classList.contains("an-compact-mode")) {
+        menu.addItem((item) =>
+          item
+            .setTitle("Share Note")
+            .setIcon("share")
+            .onClick(() => void this.shareActiveNote())
+        );
+      }
+
       if (isMarkdown) {
         menu.addSeparator();
 
@@ -415,14 +495,23 @@ export class EditorChrome {
 
     menu.addSeparator();
 
-    menu.addItem((item) =>
-      item
-        .setTitle(
-          settings.sidebarCollapsed ? "Show Folders" : "Hide Folders"
-        )
-        .setIcon("panel-left")
-        .onClick(() => this.callbacks.onToggleSidebar())
-    );
+    if (document.body.classList.contains("an-compact-mode")) {
+      menu.addItem((item) =>
+        item
+          .setTitle("Open Obsidian Sidebar")
+          .setIcon("panel-left")
+          .onClick(() => this.callbacks.onOpenObsidianDrawer())
+      );
+    } else {
+      menu.addItem((item) =>
+        item
+          .setTitle(
+            settings.sidebarCollapsed ? "Show Folders" : "Hide Folders"
+          )
+          .setIcon("panel-left")
+          .onClick(() => this.callbacks.onToggleSidebar())
+      );
+    }
 
     menu.addItem((item) =>
       item
