@@ -58,7 +58,7 @@ export class NotesListPane {
     this.headerEl = this.el.createDiv({ cls: "an-notes-header" });
 
     this.collapsedSidebarBtn = this.headerEl.createEl("button", {
-      cls: "an-glass-circle an-collapsed-sidebar-btn",
+      cls: "an-glass-circle an-collapsed-sidebar-btn an-icon-sidebar",
       attr: { "aria-label": "Show Folders", title: "Show Folders" },
     });
     setSvgIcon(this.collapsedSidebarBtn, ICONS.sidebar);
@@ -71,7 +71,7 @@ export class NotesListPane {
     this.countEl = titleGroup.createDiv({ cls: "an-notes-folder-count" });
 
     const moreBtn = this.headerEl.createEl("button", {
-      cls: "an-glass-circle an-notes-more-btn",
+      cls: "an-glass-circle an-notes-more-btn an-icon-more",
       attr: { "aria-label": "View Options", title: "View Options" },
     });
     setSvgIcon(moreBtn, ICONS.more);

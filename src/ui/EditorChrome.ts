@@ -45,7 +45,7 @@ export class EditorChrome {
     // Left: Compose (New Note) circular glass button
     const leftGroup = this.toolbarEl.createDiv({ cls: "an-toolbar-group" });
     const composeBtn = leftGroup.createEl("button", {
-      cls: "an-glass-circle",
+      cls: "an-glass-circle an-icon-compose",
       attr: { "aria-label": "New Note", title: "New Note" },
     });
     setSvgIcon(composeBtn, ICONS.compose);
@@ -55,21 +55,21 @@ export class EditorChrome {
     this.centerPillEl = this.toolbarEl.createDiv({ cls: "an-glass-pill" });
 
     const checklistBtn = this.centerPillEl.createEl("button", {
-      cls: "an-pill-btn",
+      cls: "an-pill-btn an-icon-checklist",
       attr: { "aria-label": "Checklist", title: "Toggle Checklist" },
     });
     setSvgIcon(checklistBtn, ICONS.checklist);
     checklistBtn.addEventListener("click", () => this.toggleChecklist());
 
     const tableBtn = this.centerPillEl.createEl("button", {
-      cls: "an-pill-btn",
+      cls: "an-pill-btn an-icon-table",
       attr: { "aria-label": "Insert Table", title: "Insert Table" },
     });
     setSvgIcon(tableBtn, ICONS.table);
     tableBtn.addEventListener("click", () => this.insertTable());
 
     const attachBtn = this.centerPillEl.createEl("button", {
-      cls: "an-pill-btn",
+      cls: "an-pill-btn an-icon-attach",
       attr: { "aria-label": "Attach File", title: "Attach File" },
     });
     setSvgIcon(attachBtn, ICONS.paperclip);
@@ -81,7 +81,7 @@ export class EditorChrome {
     });
 
     const moreBtn = rightGroup.createEl("button", {
-      cls: "an-glass-circle",
+      cls: "an-glass-circle an-icon-more",
       attr: { "aria-label": "Note Actions", title: "Note Actions" },
     });
     setSvgIcon(moreBtn, ICONS.more);
@@ -90,7 +90,7 @@ export class EditorChrome {
     this.searchWrapEl = rightGroup.createDiv({ cls: "an-search-pill-wrap" });
 
     const searchBtn = this.searchWrapEl.createEl("button", {
-      cls: "an-glass-circle an-search-trigger",
+      cls: "an-glass-circle an-search-trigger an-icon-search",
       attr: { "aria-label": "Search Notes", title: "Search Notes" },
     });
     setSvgIcon(searchBtn, ICONS.search);

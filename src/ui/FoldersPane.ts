@@ -43,14 +43,14 @@ export class FoldersPane {
     const actionsEl = headerEl.createDiv({ cls: "an-folders-header-actions" });
 
     const newFolderBtn = actionsEl.createEl("button", {
-      cls: "an-glass-circle",
+      cls: "an-glass-circle an-icon-folder-plus",
       attr: { "aria-label": "New Folder", title: "New Folder" },
     });
     setSvgIcon(newFolderBtn, ICONS.folderPlus);
     newFolderBtn.addEventListener("click", () => this.promptNewFolder(null));
 
     const toggleSidebarBtn = actionsEl.createEl("button", {
-      cls: "an-glass-circle",
+      cls: "an-glass-circle an-icon-sidebar",
       attr: { "aria-label": "Hide Folders", title: "Hide Folders" },
     });
     setSvgIcon(toggleSidebarBtn, ICONS.sidebar);

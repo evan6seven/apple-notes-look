@@ -19,22 +19,25 @@ body.apple-notes-mode {
   --an-editor-text: #454545;
   --an-editor-date: #949494;
 
-  --an-accent: #e5a910;
-  --an-accent-strong: #c98e00;
+  --an-accent: #ffae00;
+  --an-accent-strong: #f2a300;
   --text-accent: var(--an-accent-strong);
-  --text-accent-hover: #a87600;
+  --text-accent-hover: #d98e00;
   --link-color: var(--an-accent-strong);
-  --link-color-hover: #a87600;
+  --link-color-hover: #d98e00;
   --link-external-color: var(--an-accent-strong);
-  --link-external-color-hover: #a87600;
+  --link-external-color-hover: #d98e00;
   --caret-color: var(--an-accent);
+  --text-highlight-bg: rgba(255, 214, 74, 0.42);
+  --text-highlight-bg-active: rgba(255, 204, 41, 0.62);
+  --text-selection: rgba(255, 218, 92, 0.42);
   --an-folder-selected-bg: rgba(0, 0, 0, 0.085);
   --an-folder-hover-bg: rgba(0, 0, 0, 0.045);
 
-  --an-note-selected-bg: #fde17e;
-  --an-note-selected-title: #1d1d1f;
-  --an-note-selected-date: #3a3420;
-  --an-note-selected-muted: #675c38;
+  --an-note-selected-bg: #ffe490;
+  --an-note-selected-title: #262628;
+  --an-note-selected-date: #3c3624;
+  --an-note-selected-muted: #6e6340;
   --an-note-hover-bg: rgba(0, 0, 0, 0.032);
 
   /* Liquid Glass Button & Pill Surfaces */
@@ -67,8 +70,8 @@ body.apple-notes-mode.theme-dark {
   --an-editor-text: #e2e2e4;
   --an-editor-date: #8e8e93;
 
-  --an-accent: #f3c13a;
-  --an-accent-strong: #ffd25a;
+  --an-accent: #ffbc1f;
+  --an-accent-strong: #ffd056;
   --text-accent: var(--an-accent);
   --text-accent-hover: var(--an-accent-strong);
   --link-color: var(--an-accent);
@@ -76,6 +79,9 @@ body.apple-notes-mode.theme-dark {
   --link-external-color: var(--an-accent);
   --link-external-color-hover: var(--an-accent-strong);
   --caret-color: var(--an-accent);
+  --text-highlight-bg: rgba(255, 196, 46, 0.28);
+  --text-highlight-bg-active: rgba(255, 196, 46, 0.44);
+  --text-selection: rgba(255, 196, 46, 0.3);
   --an-folder-selected-bg: rgba(255, 255, 255, 0.12);
   --an-folder-hover-bg: rgba(255, 255, 255, 0.06);
 
@@ -236,8 +242,8 @@ body.an-sidebar-collapsed .an-splitter-folders {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  height: 56px;
-  padding: 10px 12px 10px 14px;
+  height: 54px;
+  padding: 8px 12px 8px 14px;
   flex: 0 0 auto;
   box-sizing: border-box;
   -webkit-app-region: drag;
@@ -340,19 +346,19 @@ body.is-hidden-frameless.mod-macos .an-folders-header {
 }
 
 .an-folder-icon {
-  width: 19px;
-  height: 18px;
+  width: 21px;
+  height: 19px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 19px;
+  flex: 0 0 21px;
   color: var(--an-accent);
 }
 
 .an-folder-icon svg {
-  width: 17px;
+  width: 19.5px;
   height: auto;
-  max-height: 15px;
+  max-height: 17px;
 }
 
 .an-folder-name {
@@ -393,8 +399,8 @@ body.is-hidden-frameless.mod-macos .an-folders-header {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 56px;
-  padding: 10px 14px 10px 18px;
+  height: 54px;
+  padding: 8px 14px 8px 18px;
   flex: 0 0 auto;
   box-sizing: border-box;
   -webkit-app-region: drag;
@@ -722,9 +728,9 @@ body.apple-notes-mode button.an-search-status-clear {
 
 body.apple-notes-mode button.an-glass-circle {
   appearance: none;
-  width: 34px !important;
-  height: 34px !important;
-  min-width: 34px !important;
+  width: 37px !important;
+  height: 37px !important;
+  min-width: 37px !important;
   padding: 0 !important;
   margin: 0 !important;
   border-radius: 50% !important;
@@ -769,12 +775,48 @@ body.apple-notes-mode button.an-glass-circle svg {
   display: block;
 }
 
+/* Per-symbol optical sizing matched to macOS Tahoe Apple Notes */
+body.apple-notes-mode button.an-icon-folder-plus svg {
+  max-width: 22px;
+  max-height: 17px;
+  width: 21.5px;
+  height: auto;
+}
+
+body.apple-notes-mode button.an-icon-sidebar svg {
+  max-width: 20px;
+  max-height: 16.5px;
+  width: 19px;
+  height: auto;
+}
+
+body.apple-notes-mode button.an-icon-more svg {
+  max-width: 15px;
+  max-height: 5px;
+  width: 15px;
+  height: auto;
+}
+
+body.apple-notes-mode button.an-icon-compose svg {
+  max-width: 17px;
+  max-height: 17px;
+  width: 16.5px;
+  height: auto;
+}
+
+body.apple-notes-mode button.an-icon-search svg {
+  max-width: 16px;
+  max-height: 16px;
+  width: 15.5px;
+  height: auto;
+}
+
 body.apple-notes-mode .an-glass-pill {
   display: inline-flex;
   align-items: center;
-  height: 36px;
-  padding: 0 5px;
-  gap: 2px;
+  height: 37px;
+  padding: 0 7px;
+  gap: 4px;
   border-radius: 999px;
   corner-shape: round;
   border: 1px solid var(--an-glass-border);
@@ -796,9 +838,9 @@ body.apple-notes-mode button.an-pill-btn {
   background-color: transparent !important;
   box-shadow: none !important;
   color: var(--an-glass-icon) !important;
-  height: 28px !important;
+  height: 30px !important;
   width: auto !important;
-  min-width: 34px !important;
+  min-width: 36px !important;
   padding: 0 9px !important;
   margin: 0 !important;
   border-radius: 999px !important;
@@ -818,11 +860,32 @@ body.apple-notes-mode button.an-pill-btn.is-active {
 }
 
 body.apple-notes-mode button.an-pill-btn svg {
-  max-width: 18px;
-  max-height: 16px;
+  max-width: 21px;
+  max-height: 19px;
   width: auto;
   height: auto;
   display: block;
+}
+
+body.apple-notes-mode button.an-icon-checklist svg {
+  max-width: 20px;
+  max-height: 18px;
+  width: 19.5px;
+  height: auto;
+}
+
+body.apple-notes-mode button.an-icon-table svg {
+  max-width: 21px;
+  max-height: 17px;
+  width: 20.5px;
+  height: auto;
+}
+
+body.apple-notes-mode button.an-icon-attach svg {
+  max-width: 18px;
+  max-height: 19px;
+  height: 18.5px;
+  width: auto;
 }
 
 /* Floating Editor Toolbar — override Obsidian's .workspace-split.mod-vertical > * */
@@ -832,9 +895,9 @@ body.apple-notes-mode .workspace-split.mod-root > .an-editor-toolbar {
   left: 0 !important;
   right: 0 !important;
   width: auto !important;
-  height: 56px !important;
+  height: 54px !important;
   flex: none !important;
-  padding: 10px 18px 10px 18px !important;
+  padding: 8px 18px 8px 18px !important;
   box-sizing: border-box !important;
   display: flex !important;
   align-items: center !important;
@@ -880,7 +943,7 @@ body.theme-dark.apple-notes-mode .workspace-split.mod-root > .an-editor-toolbar 
   display: none;
   align-items: center;
   gap: 6px;
-  height: 34px;
+  height: 37px;
   width: 196px;
   padding: 0 8px 0 11px;
   border-radius: 999px;
