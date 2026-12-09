@@ -1169,8 +1169,8 @@ body.apple-notes-mode .workspace-split.mod-root .cm-gutters {
 body.apple-notes-mode .workspace-split.mod-root .cm-cursorLayer .cm-cursor:not(.cm-fat-cursor),
 body.apple-notes-mode .workspace-split.mod-root .cm-dropCursor {
   border-left: none !important;
-  width: 2.2px !important;
-  margin-left: -1.1px !important;
+  width: 1.75px !important;
+  margin-left: -0.9px !important;
   background-color: var(--an-accent) !important;
   border-radius: 999px !important;
   corner-shape: round !important;
