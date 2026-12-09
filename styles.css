@@ -314,8 +314,18 @@ body.is-hidden-frameless.mod-macos .an-folders-header {
   font-weight: 600;
 }
 
+.an-folder-row.is-dragging {
+  opacity: 0.42;
+}
+
 .an-folder-row.is-drop-target {
   background: rgba(234, 179, 8, 0.22);
+  box-shadow: inset 0 0 0 1.5px var(--an-accent);
+}
+
+.an-folders-section-header.is-drop-target {
+  border-radius: 8px;
+  background: rgba(234, 179, 8, 0.2);
   box-shadow: inset 0 0 0 1.5px var(--an-accent);
 }
 
@@ -1711,6 +1721,88 @@ body.apple-notes-mode.an-compact-mode .an-folder-row.is-selected {
 
 body.apple-notes-mode.an-compact-mode .an-folder-row:active {
   background: var(--an-mobile-row-active);
+}
+
+body.apple-notes-mode.an-compact-mode .an-folder-row.is-dragging {
+  opacity: 0.35;
+}
+
+body.apple-notes-mode.an-compact-mode .an-folder-row.is-drop-target {
+  background: rgba(255, 174, 0, 0.16) !important;
+  box-shadow: inset 0 0 0 1.5px var(--an-accent);
+}
+
+body.apple-notes-mode.an-compact-mode button.an-mobile-back-btn.is-drop-target {
+  background: rgba(255, 174, 0, 0.24) !important;
+  box-shadow: 0 0 0 2px var(--an-accent), var(--an-mobile-glass-shadow) !important;
+  transform: scale(1.08);
+}
+
+body.an-folder-touch-dragging,
+body.an-folder-touch-dragging * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+.an-folder-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 240px;
+  height: 48px;
+  padding: 0 20px 0 16px;
+  border-radius: 24px;
+  font-family: var(--an-font-ui);
+  font-size: 17px;
+  font-weight: 500;
+  color: #000000;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.1),
+    0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  will-change: transform;
+}
+
+body.theme-dark .an-folder-drag-ghost {
+  color: #ffffff;
+  background: rgba(44, 44, 46, 0.88);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.52),
+    0 2px 6px rgba(0, 0, 0, 0.4),
+    0 0 0 0.5px rgba(255, 255, 255, 0.12);
+}
+
+.an-folder-drag-ghost-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  flex: 0 0 24px;
+  color: var(--an-accent, #ffae00);
+}
+
+.an-folder-drag-ghost-icon svg {
+  width: 22.5px;
+  height: auto;
+  max-height: 19.5px;
+}
+
+.an-folder-drag-ghost-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 body.apple-notes-mode.an-compact-mode .an-folder-row::after {

@@ -18,6 +18,7 @@ import { EditorChrome } from "./EditorChrome";
 import { FoldersPane } from "./FoldersPane";
 import { NotesListPane } from "./NotesListPane";
 import { MoveToFolderModal } from "./PromptModal";
+import { canNestFolder } from "../utils/folderDrag";
 
 const COMPACT_BREAKPOINT_PX = 768;
 
@@ -151,6 +152,9 @@ export class AppleNotesShell {
         onCreateNoteInFolder: (folder) => void this.createNote(folder),
         onMoveNoteToFolder: (notePath, folder) =>
           void this.moveNoteByPath(notePath, folder),
+        onMoveFolderToFolder: (sourcePath, targetFolderId) =>
+          void this.moveFolderByPath(sourcePath, targetFolderId),
+        onMoveFolderPrompt: (folder) => this.promptMoveFolder(folder),
         onToggleFolderCollapse: (folderPath) =>
           this.toggleFolderCollapse(folderPath),
         onSearchFromFolders: (query) => this.handleSearchFromFolders(query),
@@ -172,6 +176,9 @@ export class AppleNotesShell {
         onSelectNote: (file, focusEditor) =>
           void this.openNote(file, focusEditor),
         onSelectSubfolder: (folderId) => this.selectSubfolder(folderId),
+        onMoveFolderToFolder: (sourcePath, targetFolderId) =>
+          void this.moveFolderByPath(sourcePath, targetFolderId),
+        onMoveFolderPrompt: (folder) => this.promptMoveFolder(folder),
         onTogglePin: (file) => void this.togglePin(file),
         onDeleteNote: (file) => void this.deleteNote(file),
         onDuplicateNote: (file) => void this.duplicateNote(file),
@@ -317,8 +324,10 @@ export class AppleNotesShell {
       if (!this.compactMode || e.touches.length !== 1) return;
       if (this.compactView === "folders") return;
       if (document.body.hasClass("an-obsidian-drawer-open")) return;
+      if (document.body.hasClass("an-folder-touch-dragging")) return;
       if (document.querySelector(".menu, .modal-container")) return;
       if (
+        document.body.hasClass("an-folder-touch-dragging") ||
         document.querySelector(
           ".an-note-card.is-swipe-open, .an-note-card.is-swiping"
         )
@@ -359,6 +368,7 @@ export class AppleNotesShell {
       this.swipeStartY = null;
 
       if (
+        document.body.hasClass("an-folder-touch-dragging") ||
         document.querySelector(
           ".an-note-card.is-swipe-open, .an-note-card.is-swiping"
         )
@@ -519,6 +529,7 @@ export class AppleNotesShell {
     document.body.removeClass("an-transitions-ready");
     document.body.removeClass("an-mobile-keyboard-open");
     document.body.removeClass("an-obsidian-drawer-open");
+    document.body.removeClass("an-folder-touch-dragging");
     document.body.removeClass("an-sidebar-collapsed");
     document.body.removeClass("an-hide-all-properties");
     document.body.removeClass("an-show-ribbon");
@@ -880,6 +891,88 @@ export class AppleNotesShell {
       (p) => this.index.isFolderExcluded(p),
       (folder) => void this.moveNoteByPath(file.path, folder)
     ).open();
+  }
+
+  private promptMoveFolder(folder: TFolder): void {
+    const settings = this.callbacks.getSettings();
+    new MoveToFolderModal(
+      this.app,
+      settings.accountLabel.trim() || this.app.vault.getName() || "Top Level",
+      (p) => this.index.isFolderExcluded(p),
+      (targetFolder) =>
+        void this.moveFolderByPath(
+          folder.path,
+          targetFolder.isRoot() ? FOLDER_ROOT_ID : targetFolder.path
+        ),
+      {
+        placeholder: `Move “${folder.name}” into folder…`,
+        excludeSubtreePath: folder.path,
+      }
+    ).open();
+  }
+
+  private async moveFolderByPath(
+    sourcePath: string,
+    targetFolderId: string
+  ): Promise<void> {
+    if (!canNestFolder(sourcePath, targetFolderId)) return;
+
+    const sourceAf = this.app.vault.getAbstractFileByPath(sourcePath);
+    if (!(sourceAf instanceof TFolder)) return;
+
+    const moveToRoot =
+      targetFolderId === FOLDER_ALL_ID || targetFolderId === FOLDER_ROOT_ID;
+    const targetFolder = moveToRoot
+      ? this.app.vault.getRoot()
+      : this.app.vault.getAbstractFileByPath(targetFolderId);
+    if (!(targetFolder instanceof TFolder)) return;
+
+    const targetPrefix = targetFolder.isRoot() ? "" : `${targetFolder.path}/`;
+    const newPath = `${targetPrefix}${sourceAf.name}`;
+    if (newPath === sourceAf.path) return;
+
+    if (this.app.vault.getAbstractFileByPath(newPath)) {
+      new Notice(`A folder named “${sourceAf.name}” already exists there.`);
+      return;
+    }
+
+    const settings = this.callbacks.getSettings();
+    const prevSelected = settings.selectedFolderId;
+    let nextSelected: string | null = null;
+    if (prevSelected === sourcePath) {
+      nextSelected = newPath;
+    } else if (prevSelected.startsWith(`${sourcePath}/`)) {
+      nextSelected = `${newPath}${prevSelected.slice(sourcePath.length)}`;
+    }
+
+    // Auto-expand the destination folder so the newly nested folder is immediately visible on desktop
+    const nextCollapsed = new Set(settings.collapsedFolders);
+    if (!targetFolder.isRoot()) {
+      nextCollapsed.delete(targetFolder.path);
+    }
+
+    try {
+      await this.app.fileManager.renameFile(sourceAf, newPath);
+      const patch: Partial<AppleNotesSettings> = {};
+      if (nextSelected !== null) {
+        patch.selectedFolderId = nextSelected;
+      }
+      if (nextCollapsed.size !== settings.collapsedFolders.length) {
+        patch.collapsedFolders = Array.from(nextCollapsed);
+      }
+      if (Object.keys(patch).length > 0) {
+        await this.handleSettingsUpdate(patch);
+      } else {
+        this.refreshAll();
+      }
+      new Notice(
+        targetFolder.isRoot()
+          ? `Moved “${sourceAf.name}” to top level`
+          : `Moved “${sourceAf.name}” into ${targetFolder.name}`
+      );
+    } catch (err) {
+      new Notice(`Could not move folder: ${String(err)}`);
+    }
   }
 
   private async moveNoteByPath(notePath: string, folder: TFolder): Promise<void> {

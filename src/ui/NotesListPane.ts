@@ -1,17 +1,24 @@
-import { App, Menu, Platform, TFile } from "obsidian";
+import { App, Menu, Platform, TFile, TFolder } from "obsidian";
 import { NoteIndex } from "../index/NoteIndex";
 import {
   AppleNotesSettings,
   FOLDER_ALL_ID,
+  FOLDER_ROOT_ID,
   NoteMeta,
   SortField,
 } from "../types";
 import { formatShortNoteDate, getDateGroupLabel } from "../utils/dates";
+import {
+  attachMobileFolderTouchDrag,
+  canNestFolder,
+} from "../utils/folderDrag";
 import { ICONS, setSvgIcon } from "../utils/icons";
 
 export interface NotesListCallbacks {
   onSelectNote: (file: TFile, focusEditor?: boolean) => void;
   onSelectSubfolder: (folderId: string) => void;
+  onMoveFolderToFolder: (sourcePath: string, targetFolderId: string) => void;
+  onMoveFolderPrompt: (folder: TFolder) => void;
   onTogglePin: (file: TFile) => void;
   onDeleteNote: (file: TFile) => void;
   onDuplicateNote: (file: TFile) => void;
@@ -290,6 +297,49 @@ export class NotesListPane {
 
         row.addEventListener("click", () => {
           this.callbacks.onSelectSubfolder(sub.id);
+        });
+
+        // Mobile touch long-press + drag on subfolder rows:
+        // drop onto a sibling subfolder to nest deeper, or onto the '<' Back button to move up one level.
+        const parentDestinationId =
+          this.index.getParentFolderId(settings.selectedFolderId) ??
+          FOLDER_ROOT_ID;
+
+        attachMobileFolderTouchDrag({
+          row,
+          sourcePath: sub.id,
+          folderName: sub.name,
+          scrollContainer: this.scrollEl,
+          isCompactMode: () => this.callbacks.isCompactMode(),
+          resolveDropTarget: (clientX, clientY) => {
+            const els = document.elementsFromPoint(clientX, clientY);
+            for (const el of els) {
+              if (!(el instanceof HTMLElement)) continue;
+              const targetRow = el.closest<HTMLElement>(
+                ".an-notes-pane .an-mobile-subfolder-row[data-folder-id]"
+              );
+              if (targetRow && targetRow !== row) {
+                const targetId = targetRow.dataset.folderId;
+                if (targetId && canNestFolder(sub.id, targetId)) {
+                  return { targetEl: targetRow, targetFolderId: targetId };
+                }
+                return null;
+              }
+              const backHit = el.closest<HTMLElement>(
+                ".an-notes-pane .an-mobile-back-btn"
+              );
+              if (backHit && canNestFolder(sub.id, parentDestinationId)) {
+                return {
+                  targetEl: backHit,
+                  targetFolderId: parentDestinationId,
+                };
+              }
+            }
+            return null;
+          },
+          onDrop: (sourcePath, targetFolderId) => {
+            this.callbacks.onMoveFolderToFolder(sourcePath, targetFolderId);
+          },
         });
       }
     }
@@ -884,6 +934,21 @@ export class NotesListPane {
           })
         )
     );
+
+    const selectedAf =
+      settings.selectedFolderId !== FOLDER_ALL_ID &&
+      settings.selectedFolderId !== FOLDER_ROOT_ID
+        ? this.app.vault.getAbstractFileByPath(settings.selectedFolderId)
+        : null;
+    if (selectedAf instanceof TFolder) {
+      menu.addSeparator();
+      menu.addItem((item) =>
+        item
+          .setTitle(`Move “${selectedAf.name}” to Folder…`)
+          .setIcon("folder-input")
+          .onClick(() => this.callbacks.onMoveFolderPrompt(selectedAf))
+      );
+    }
 
     menu.addSeparator();
 

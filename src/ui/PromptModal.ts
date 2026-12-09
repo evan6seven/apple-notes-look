@@ -94,12 +94,14 @@ export class MoveToFolderModal extends FuzzySuggestModal<FolderChoice> {
     app: App,
     rootLabel: string,
     isExcluded: (path: string) => boolean,
-    onChoose: (folder: TFolder) => void
+    onChoose: (folder: TFolder) => void,
+    options?: { placeholder?: string; excludeSubtreePath?: string }
   ) {
     super(app);
     this.onChoose = onChoose;
-    this.setPlaceholder("Move note to folder…");
+    this.setPlaceholder(options?.placeholder ?? "Move note to folder…");
 
+    const excludeSubtree = options?.excludeSubtreePath;
     const root = app.vault.getRoot();
     const list: FolderChoice[] = [
       { id: FOLDER_ROOT_ID, label: `${rootLabel} (Root)`, folder: root },
@@ -109,6 +111,12 @@ export class MoveToFolderModal extends FuzzySuggestModal<FolderChoice> {
       const children = folder.children
         .filter((c): c is TFolder => c instanceof TFolder)
         .filter((c) => !isExcluded(c.path))
+        .filter(
+          (c) =>
+            !excludeSubtree ||
+            (c.path !== excludeSubtree &&
+              !c.path.startsWith(`${excludeSubtree}/`))
+        )
         .sort((a, b) => a.path.localeCompare(b.path));
       for (const child of children) {
         list.push({ id: child.path, label: child.path, folder: child });
