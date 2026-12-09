@@ -1165,6 +1165,25 @@ body.apple-notes-mode .workspace-split.mod-root .cm-gutters {
   border: none !important;
 }
 
+/* Apple Notes thicker rounded-cap yellow blinking cursor & warm yellow selection */
+body.apple-notes-mode .workspace-split.mod-root .cm-cursorLayer .cm-cursor:not(.cm-fat-cursor),
+body.apple-notes-mode .workspace-split.mod-root .cm-dropCursor {
+  border-left: none !important;
+  width: 2.2px !important;
+  margin-left: -1.1px !important;
+  background-color: var(--an-accent) !important;
+  border-radius: 999px !important;
+  corner-shape: round !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .cm-selectionLayer .cm-selectionBackground {
+  background: var(--text-selection) !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .cm-focused > .cm-scroller > .cm-cursorLayer {
+  animation-duration: 1.05s;
+}
+
 /* Apple Notes circular yellow checkboxes */
 body.apple-notes-mode input[type="checkbox"].task-list-item-checkbox {
   border-radius: 50% !important;

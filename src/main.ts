@@ -1,4 +1,6 @@
-import { addIcon, Notice, Plugin } from "obsidian";
+import { Compartment } from "@codemirror/state";
+import { drawSelection, EditorView } from "@codemirror/view";
+import { addIcon, MarkdownView, Notice, Plugin } from "obsidian";
 import { isSupportedNoteFile, NoteIndex } from "./index/NoteIndex";
 import { AppleNotesSettingTab } from "./settings";
 import { AppleNotesSettings, DEFAULT_SETTINGS } from "./types";
@@ -11,11 +13,20 @@ export default class AppleNotesPlugin extends Plugin {
   settings: AppleNotesSettings = { ...DEFAULT_SETTINGS };
   private index!: NoteIndex;
   private shell!: AppleNotesShell;
+  private cursorCompartment = new Compartment();
 
   async onload(): Promise<void> {
     await this.loadSettings();
 
     addIcon(RIBBON_ICON_ID, ICONS.appleNotesRibbon);
+
+    // Enable CodeMirror drawSelection in Apple Notes mode so we can render
+    // Apple Notes' thicker, rounded-cap yellow cursor.
+    this.registerEditorExtension(
+      this.cursorCompartment.of(
+        this.settings.enabled ? drawSelection({ cursorBlinkRate: 1050 }) : []
+      )
+    );
 
     this.index = new NoteIndex(
       this.app,
@@ -162,11 +173,26 @@ export default class AppleNotesPlugin extends Plugin {
   async setAppleNotesMode(enabled: boolean): Promise<void> {
     this.settings.enabled = enabled;
     await this.saveSettings();
+    this.reconfigureEditorCursor(enabled);
     if (enabled) {
       this.shell.mount();
     } else {
       this.shell.unmount();
     }
+  }
+
+  private reconfigureEditorCursor(enabled: boolean): void {
+    const ext = enabled ? drawSelection({ cursorBlinkRate: 1050 }) : [];
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      if (leaf.view instanceof MarkdownView) {
+        const cm = (leaf.view.editor as unknown as { cm?: EditorView })?.cm;
+        if (cm) {
+          cm.dispatch({
+            effects: this.cursorCompartment.reconfigure(ext),
+          });
+        }
+      }
+    });
   }
 
   async updateSettings(partial: Partial<AppleNotesSettings>): Promise<void> {
