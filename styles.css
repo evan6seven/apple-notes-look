@@ -1179,13 +1179,13 @@ body.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6 .c
 body.apple-notes-mode .workspace-split.mod-root .cm-cursorLayer .cm-cursor:not(.cm-fat-cursor),
 body.apple-notes-mode .workspace-split.mod-root .cm-dropCursor {
   border-left: none !important;
-  width: 1.6px !important;
-  margin-left: -0.8px !important;
-  box-sizing: content-box !important;
-  padding-block: 0.5px !important;
-  margin-top: -0.5px !important;
+  width: 1.5px !important;
+  margin-left: -0.75px !important;
+  box-sizing: border-box !important;
+  padding: 0 !important;
+  margin-top: 0 !important;
   background-color: var(--an-accent) !important;
-  border-radius: 999px !important;
+  border-radius: 1.5px !important;
   corner-shape: round !important;
 }
 
