@@ -19,7 +19,7 @@ import { EditorChrome } from "./EditorChrome";
 import { FoldersPane } from "./FoldersPane";
 import { NotesListPane } from "./NotesListPane";
 import { MoveToFolderModal } from "./PromptModal";
-import { canNestFolder } from "../utils/folderDrag";
+import { canNestFolder, FolderPlacement } from "../utils/folderDrag";
 
 const COMPACT_BREAKPOINT_PX = 768;
 
@@ -155,8 +155,7 @@ export class AppleNotesShell {
         onCreateNoteInFolder: (folder) => void this.createNote(folder),
         onMoveNoteToFolder: (notePath, folder) =>
           void this.moveNoteByPath(notePath, folder),
-        onMoveFolderToFolder: (sourcePath, targetFolderId) =>
-          void this.moveFolderByPath(sourcePath, targetFolderId),
+        onDropFolder: (source, target, placement) => void this.dropFolder(source, target, placement),
         onMoveFolderPrompt: (folder) => this.promptMoveFolder(folder),
         onToggleFolderCollapse: (folderPath) =>
           this.toggleFolderCollapse(folderPath),
@@ -179,8 +178,7 @@ export class AppleNotesShell {
         onSelectNote: (file, focusEditor) =>
           void this.openNote(file, focusEditor),
         onSelectSubfolder: (folderId) => this.selectSubfolder(folderId),
-        onMoveFolderToFolder: (sourcePath, targetFolderId) =>
-          void this.moveFolderByPath(sourcePath, targetFolderId),
+        onDropFolder: (source, target, placement) => void this.dropFolder(source, target, placement),
         onMoveFolderPrompt: (folder) => this.promptMoveFolder(folder),
         onTogglePin: (file) => void this.togglePin(file),
         onDeleteNote: (file) => void this.deleteNote(file),
@@ -914,6 +912,18 @@ export class AppleNotesShell {
         excludeSubtreePath: folder.path,
       }
     ).open();
+  }
+
+  private async dropFolder(source: string, target: string, placement: FolderPlacement): Promise<void> {
+    if (placement === "inside") {
+      await this.moveFolderByPath(source, target);
+      return;
+    }
+    try {
+      await this.index.reorderFolder(source, target, placement);
+    } catch (err) {
+      new Notice(`Could not save the folder order: ${String(err)}`);
+    }
   }
 
   private async moveFolderByPath(

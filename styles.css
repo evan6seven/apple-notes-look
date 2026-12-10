@@ -323,6 +323,14 @@ body.is-hidden-frameless.mod-macos .an-folders-header {
   box-shadow: inset 0 0 0 1.5px var(--an-accent);
 }
 
+.an-folder-row.is-drop-before {
+  box-shadow: inset 0 2px var(--an-accent);
+}
+
+.an-folder-row.is-drop-after {
+  box-shadow: inset 0 -2px var(--an-accent);
+}
+
 .an-folders-section-header.is-drop-target {
   border-radius: 8px;
   background: rgba(234, 179, 8, 0.2);

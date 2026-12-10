@@ -8,6 +8,10 @@ import {
 } from "../types";
 import {
   attachMobileFolderTouchDrag,
+  FolderDropHandler,
+  attachFolderMouseDrag,
+  draggedFolderIn,
+  getFolderRowDrop,
   canNestFolder,
 } from "../utils/folderDrag";
 import { ICONS, setSvgIcon } from "../utils/icons";
@@ -18,7 +22,7 @@ export interface FoldersPaneCallbacks {
   onToggleSidebar: () => void;
   onCreateNoteInFolder: (folder: TFolder | null) => void;
   onMoveNoteToFolder: (notePath: string, folder: TFolder) => void;
-  onMoveFolderToFolder: (sourcePath: string, targetFolderId: string) => void;
+  onDropFolder: FolderDropHandler;
   onMoveFolderPrompt: (folder: TFolder) => void;
   onToggleFolderCollapse: (folderPath: string) => void;
   onSearchFromFolders: (query: string) => void;
@@ -35,7 +39,6 @@ export class FoldersPane {
   private callbacks: FoldersPaneCallbacks;
   private scrollEl: HTMLElement;
   private accountCollapsed = false;
-  private draggedFolderPath: string | null = null;
 
   constructor(
     app: App,
@@ -182,9 +185,10 @@ export class FoldersPane {
 
     // Desktop drop target on section header to un-nest a dragged subfolder back to vault root
     sectionHeader.addEventListener("dragover", (e) => {
+      const draggedFolderPath = draggedFolderIn(this.scrollEl);
       if (
-        this.draggedFolderPath &&
-        canNestFolder(this.draggedFolderPath, FOLDER_ROOT_ID) &&
+        draggedFolderPath &&
+        canNestFolder(draggedFolderPath, FOLDER_ROOT_ID) &&
         e.dataTransfer?.types.includes("text/x-an-folder-path")
       ) {
         e.preventDefault();
@@ -199,10 +203,10 @@ export class FoldersPane {
       sectionHeader.removeClass("is-drop-target");
       const folderPath =
         e.dataTransfer?.getData("text/x-an-folder-path") ||
-        this.draggedFolderPath;
+        draggedFolderIn(this.scrollEl);
       if (folderPath && canNestFolder(folderPath, FOLDER_ROOT_ID)) {
         e.preventDefault();
-        this.callbacks.onMoveFolderToFolder(folderPath, FOLDER_ROOT_ID);
+        this.callbacks.onDropFolder(folderPath, FOLDER_ROOT_ID, "inside");
       }
     });
 
@@ -245,7 +249,6 @@ export class FoldersPane {
       cls: `an-folder-row${isSelected ? " is-selected" : ""}`,
       attr: {
         "data-folder-id": node.id,
-        ...(!node.isVirtual && node.folder ? { draggable: "true" } : {}),
       },
     });
 
@@ -295,29 +298,8 @@ export class FoldersPane {
       this.openFolderMenu(e, node);
     });
 
-    // Desktop HTML5 drag source for real folders (for nesting)
+    attachFolderMouseDrag(row, this.scrollEl, node.name, this.callbacks.onDropFolder);
     if (!node.isVirtual && node.folder) {
-      row.addEventListener("dragstart", (e) => {
-        if (this.callbacks.isCompactMode()) {
-          e.preventDefault();
-          return;
-        }
-        this.draggedFolderPath = node.id;
-        e.dataTransfer?.setData("text/x-an-folder-path", node.id);
-        e.dataTransfer?.setData("text/plain", node.name);
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-        row.addClass("is-dragging");
-      });
-
-      row.addEventListener("dragend", () => {
-        this.draggedFolderPath = null;
-        row.removeClass("is-dragging");
-        this.scrollEl
-          .querySelectorAll(".is-drop-target")
-          .forEach((el) => el.removeClass("is-drop-target"));
-      });
-
-      // Mobile touch long-press + drag for folder nesting
       attachMobileFolderTouchDrag({
         row,
         sourcePath: node.id,
@@ -332,71 +314,30 @@ export class FoldersPane {
               ".an-folders-pane .an-folder-row[data-folder-id]"
             );
             if (targetRow && targetRow !== row) {
-              const targetId = targetRow.dataset.folderId;
-              if (targetId && canNestFolder(node.id, targetId)) {
-                return { targetEl: targetRow, targetFolderId: targetId };
-              }
-              return null;
+              return getFolderRowDrop(node.id, targetRow, clientY);
             }
             const headerHit = el.closest<HTMLElement>(
               ".an-folders-pane .an-folders-section-header"
             );
             if (headerHit && canNestFolder(node.id, FOLDER_ROOT_ID)) {
-              return { targetEl: headerHit, targetFolderId: FOLDER_ROOT_ID };
+              return { targetEl: headerHit, targetFolderId: FOLDER_ROOT_ID, placement: "inside" };
             }
           }
           return null;
         },
-        onDrop: (sourcePath, targetFolderId) => {
-          this.callbacks.onMoveFolderToFolder(sourcePath, targetFolderId);
-        },
+        onDrop: this.callbacks.onDropFolder,
       });
     }
 
-    // Desktop drag & drop target: move note into folder OR nest folder inside folder
-    row.addEventListener("dragover", (e) => {
-      const types = e.dataTransfer?.types;
-      if (!types) return;
-
-      if (
-        node.id !== FOLDER_ALL_ID &&
-        types.includes("text/x-an-note-path")
-      ) {
+    // Notes can also be dragged from the notes list into this folder.
+    row.addEventListener("dragover", e => {
+      if (node.id !== FOLDER_ALL_ID && e.dataTransfer?.types.includes("text/x-an-note-path")) {
         e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-        row.addClass("is-drop-target");
-        return;
-      }
-
-      if (
-        types.includes("text/x-an-folder-path") &&
-        this.draggedFolderPath &&
-        canNestFolder(this.draggedFolderPath, node.id)
-      ) {
-        e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        e.dataTransfer.dropEffect = "move";
         row.addClass("is-drop-target");
       }
     });
-
-    row.addEventListener("dragleave", () => {
-      row.removeClass("is-drop-target");
-    });
-
-    row.addEventListener("drop", (e) => {
-      row.removeClass("is-drop-target");
-
-      const folderPath =
-        e.dataTransfer?.getData("text/x-an-folder-path") ||
-        (e.dataTransfer?.types.includes("text/x-an-folder-path")
-          ? this.draggedFolderPath
-          : null);
-      if (folderPath && canNestFolder(folderPath, node.id)) {
-        e.preventDefault();
-        this.callbacks.onMoveFolderToFolder(folderPath, node.id);
-        return;
-      }
-
+    row.addEventListener("drop", e => {
       if (node.id !== FOLDER_ALL_ID) {
         const notePath = e.dataTransfer?.getData("text/x-an-note-path");
         const targetFolder =

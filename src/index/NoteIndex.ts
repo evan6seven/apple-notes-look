@@ -7,6 +7,7 @@ import {
   NoteFileType,
   NoteMeta,
 } from "../types";
+import { getParentPath } from "../utils/folderDrag";
 import { extractNoteContent } from "../utils/snippet";
 
 export type IndexListener = () => void;
@@ -271,6 +272,11 @@ export class NoteIndex {
       }
     } else if (file instanceof TFolder) {
       const prefix = `${file.path}/`;
+      const order = this.getSettings().orderedFolderPaths;
+      const remaining = order.filter(path => path !== file.path && !path.startsWith(prefix));
+      if (remaining.length !== order.length) {
+        void this.updateSettings({ orderedFolderPaths: remaining });
+      }
       for (const key of Array.from(this.notes.keys())) {
         if (key.startsWith(prefix)) {
           this.notes.delete(key);
@@ -294,6 +300,16 @@ export class NoteIndex {
       void this.refreshFileContent(file, true);
     } else if (file instanceof TFolder) {
       const oldPrefix = `${oldPath}/`;
+      const order = this.getSettings().orderedFolderPaths;
+      if (order.some(path => path === oldPath || path.startsWith(oldPrefix))) {
+        const sameParent = getParentPath(file.path) === getParentPath(oldPath);
+        const renamed = order
+          .filter(path => path !== oldPath || sameParent)
+          .map(path => path === oldPath || path.startsWith(oldPrefix)
+            ? file.path + path.slice(oldPath.length)
+            : path);
+        void this.updateSettings({ orderedFolderPaths: renamed });
+      }
       for (const key of Array.from(this.notes.keys())) {
         if (key.startsWith(oldPrefix)) {
           this.notes.delete(key);
@@ -372,6 +388,33 @@ export class NoteIndex {
     return result;
   }
 
+  private folderComparator() {
+    const rank = new Map(this.getSettings().orderedFolderPaths.map((path, i) => [path, i]));
+    return (a: TFolder, b: TFolder) => {
+      const aRank = rank.get(a.path) ?? Infinity;
+      const bRank = rank.get(b.path) ?? Infinity;
+      return aRank === bRank
+        ? a.name.localeCompare(b.name, undefined, { numeric: true })
+        : aRank - bRank;
+    };
+  }
+
+  async reorderFolder(sourcePath: string, targetPath: string, placement: "before" | "after"): Promise<void> {
+    const source = this.app.vault.getAbstractFileByPath(sourcePath);
+    const target = this.app.vault.getAbstractFileByPath(targetPath);
+    if (!(source instanceof TFolder) || !(target instanceof TFolder) ||
+        !source.parent || source.parent !== target.parent || source === target) return;
+
+    const siblings = source.parent.children
+      .filter((child): child is TFolder => child instanceof TFolder && child !== source)
+      .sort(this.folderComparator())
+      .map(child => child.path);
+    siblings.splice(siblings.indexOf(targetPath) + (placement === "after" ? 1 : 0), 0, sourcePath);
+    const parent = getParentPath(sourcePath);
+    const otherFolders = this.getSettings().orderedFolderPaths.filter(path => getParentPath(path) !== parent);
+    await this.updateSettings({ orderedFolderPaths: [...otherFolders, ...siblings] });
+  }
+
   getFolderTree(): FolderTreeItem[] {
     const settings = this.getSettings();
     const root = this.app.vault.getRoot();
@@ -425,13 +468,14 @@ export class NoteIndex {
       });
     }
 
+    const compareFolders = this.folderComparator();
     const buildFolderNode = (folder: TFolder, depth: number): FolderTreeItem | null => {
       if (this.isFolderExcluded(folder.path)) return null;
 
       const subFolders = folder.children
         .filter((c): c is TFolder => c instanceof TFolder)
         .filter((c) => !this.isFolderExcluded(c.path))
-        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+        .sort(compareFolders);
 
       const children: FolderTreeItem[] = [];
       for (const sub of subFolders) {
@@ -458,7 +502,7 @@ export class NoteIndex {
     const topFolders = root.children
       .filter((c): c is TFolder => c instanceof TFolder)
       .filter((c) => !this.isFolderExcluded(c.path))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      .sort(compareFolders);
 
     for (const folder of topFolders) {
       const node = buildFolderNode(folder, 0);
@@ -486,9 +530,7 @@ export class NoteIndex {
     const subFolders = af.children
       .filter((c): c is TFolder => c instanceof TFolder)
       .filter((c) => !this.isFolderExcluded(c.path))
-      .sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { numeric: true })
-      );
+      .sort(this.folderComparator());
 
     if (subFolders.length === 0) return [];
 

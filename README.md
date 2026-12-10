@@ -7,6 +7,7 @@ A plugin for [Obsidian](https://obsidian.md) (desktop & mobile) that transforms 
 - **3-pane macOS Tahoe Liquid Glass layout**: Resizable **Folders**, **Notes List**, and **Editor** panes with floating frosted-glass circular buttons and pill controls, plus full Light and Dark mode support.
 - **Instant toggle to standard Obsidian**: Switch back and forth at any time via the ribbon icon, Command Palette (`Apple Notes Look: Toggle Apple Notes Mode`), or the `•••` menu without altering your saved Obsidian workspace layout.
 - **Folders sidebar**: Live note counts, collapsible nested folders, automatic hiding of your attachment folder, folder creation/renaming/deletion, and drag-and-drop moving of notes into folders.
+  - Drag a folder to the top or bottom edge of a sibling to change their order. A line marks the insertion point. Drop on the center to nest it. On touchscreens, press and hold to start dragging.
 - **Rich middle notes list**:
   - Collapsible **Pinned** section backed by YAML frontmatter (`pinned: true`) so pinned notes sync cleanly across devices.
   - Date-grouped sections (`Today`, `Yesterday`, `Previous 7 Days`, `Previous 30 Days`, month/year) with sorting by Date Edited, Date Created, or Title.

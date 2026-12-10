@@ -10,6 +10,9 @@ import {
 import { formatShortNoteDate, getDateGroupLabel } from "../utils/dates";
 import {
   attachMobileFolderTouchDrag,
+  FolderDropHandler,
+  attachFolderMouseDrag,
+  getFolderRowDrop,
   canNestFolder,
 } from "../utils/folderDrag";
 import { ICONS, setSvgIcon } from "../utils/icons";
@@ -17,7 +20,7 @@ import { ICONS, setSvgIcon } from "../utils/icons";
 export interface NotesListCallbacks {
   onSelectNote: (file: TFile, focusEditor?: boolean) => void;
   onSelectSubfolder: (folderId: string) => void;
-  onMoveFolderToFolder: (sourcePath: string, targetFolderId: string) => void;
+  onDropFolder: FolderDropHandler;
   onMoveFolderPrompt: (folder: TFolder) => void;
   onTogglePin: (file: TFile) => void;
   onDeleteNote: (file: TFile) => void;
@@ -305,6 +308,7 @@ export class NotesListPane {
           this.index.getParentFolderId(settings.selectedFolderId) ??
           FOLDER_ROOT_ID;
 
+        attachFolderMouseDrag(row, this.scrollEl, sub.name, this.callbacks.onDropFolder);
         attachMobileFolderTouchDrag({
           row,
           sourcePath: sub.id,
@@ -319,11 +323,7 @@ export class NotesListPane {
                 ".an-notes-pane .an-mobile-subfolder-row[data-folder-id]"
               );
               if (targetRow && targetRow !== row) {
-                const targetId = targetRow.dataset.folderId;
-                if (targetId && canNestFolder(sub.id, targetId)) {
-                  return { targetEl: targetRow, targetFolderId: targetId };
-                }
-                return null;
+                return getFolderRowDrop(sub.id, targetRow, clientY);
               }
               const backHit = el.closest<HTMLElement>(
                 ".an-notes-pane .an-mobile-back-btn"
@@ -332,14 +332,13 @@ export class NotesListPane {
                 return {
                   targetEl: backHit,
                   targetFolderId: parentDestinationId,
+                  placement: "inside",
                 };
               }
             }
             return null;
           },
-          onDrop: (sourcePath, targetFolderId) => {
-            this.callbacks.onMoveFolderToFolder(sourcePath, targetFolderId);
-          },
+          onDrop: this.callbacks.onDropFolder,
         });
       }
     }

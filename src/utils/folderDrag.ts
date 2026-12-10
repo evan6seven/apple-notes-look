@@ -31,9 +31,97 @@ export function canNestFolder(
   return true;
 }
 
-export interface MobileFolderDropTarget {
+export type FolderPlacement = "inside" | "before" | "after";
+
+export interface FolderDropTarget {
   targetEl: HTMLElement;
   targetFolderId: string;
+  placement: FolderPlacement;
+}
+
+export function getFolderRowDrop(
+  sourcePath: string, row: HTMLElement, clientY: number
+): FolderDropTarget | null {
+  const targetFolderId = row.dataset.folderId;
+  if (!targetFolderId || !canNestFolder(sourcePath, targetFolderId)) return null;
+
+  let placement: FolderPlacement = "inside";
+  if (targetFolderId !== FOLDER_ROOT_ID && targetFolderId !== FOLDER_ALL_ID &&
+      getParentPath(sourcePath) === getParentPath(targetFolderId)) {
+    const bounds = row.getBoundingClientRect();
+    const offset = (clientY - bounds.top) / bounds.height;
+    if (offset <= 0.3) placement = "before";
+    else if (offset >= 0.7) placement = "after";
+  }
+  return { targetEl: row, targetFolderId, placement };
+}
+
+export function showFolderDrop(el: HTMLElement, placement: FolderPlacement | null): void {
+  el.classList.toggle("is-drop-target", placement === "inside");
+  el.classList.toggle("is-drop-before", placement === "before");
+  el.classList.toggle("is-drop-after", placement === "after");
+}
+
+export type FolderDropHandler = (
+  sourcePath: string, targetFolderId: string, placement: FolderPlacement
+) => void;
+
+export function draggedFolderIn(container: HTMLElement): string | undefined {
+  return container.querySelector<HTMLElement>(".an-folder-row.is-dragging")?.dataset.folderId;
+}
+
+export function attachFolderMouseDrag(
+  row: HTMLElement, container: HTMLElement, folderName: string, onDrop: FolderDropHandler
+): void {
+  const folderType = "text/x-an-folder-path";
+  const path = row.dataset.folderId!;
+  if (path !== FOLDER_ALL_ID && path !== FOLDER_ROOT_ID) {
+    row.draggable = true;
+    let compactTouch = false;
+    row.addEventListener("pointerdown", e => {
+      compactTouch = e.pointerType === "touch" && document.body.hasClass("an-compact-mode");
+    });
+    row.addEventListener("dragstart", e => {
+      if (compactTouch || !e.dataTransfer) {
+        e.preventDefault();
+        return;
+      }
+      e.dataTransfer.setData(folderType, path);
+      e.dataTransfer.setData("text/plain", folderName);
+      e.dataTransfer.effectAllowed = "move";
+      row.addClass("is-dragging");
+    });
+    row.addEventListener("dragend", () => {
+      row.removeClass("is-dragging");
+      container.querySelectorAll<HTMLElement>(".is-drop-target, .is-drop-before, .is-drop-after")
+        .forEach(el => showFolderDrop(el, null));
+    });
+  }
+
+  row.addEventListener("dragover", e => {
+    if (!e.dataTransfer?.types.includes(folderType)) return;
+    const source = draggedFolderIn(container);
+    const target = source && getFolderRowDrop(source, row, e.clientY);
+    showFolderDrop(row, target ? target.placement : null);
+    if (target) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+    }
+  });
+  row.addEventListener("dragleave", e => {
+    if (!(e.relatedTarget instanceof Node) || !row.contains(e.relatedTarget)) {
+      showFolderDrop(row, null);
+    }
+  });
+  row.addEventListener("drop", e => {
+    showFolderDrop(row, null);
+    const source = e.dataTransfer?.getData(folderType);
+    const target = source && getFolderRowDrop(source, row, e.clientY);
+    if (target) {
+      e.preventDefault();
+      onDrop(source, path, target.placement);
+    }
+  });
 }
 
 export interface MobileFolderDragOptions {
@@ -45,8 +133,8 @@ export interface MobileFolderDragOptions {
   resolveDropTarget: (
     clientX: number,
     clientY: number
-  ) => MobileFolderDropTarget | null;
-  onDrop: (sourcePath: string, targetFolderId: string) => void;
+  ) => FolderDropTarget | null;
+  onDrop: FolderDropHandler;
 }
 
 /**
@@ -78,7 +166,7 @@ export function attachMobileFolderTouchDrag(
   let lastX = 0;
   let lastY = 0;
   let ghostEl: HTMLElement | null = null;
-  let activeTarget: MobileFolderDropTarget | null = null;
+  let activeTarget: FolderDropTarget | null = null;
 
   const clearPressTimer = () => {
     if (pressTimer !== null) {
@@ -94,14 +182,14 @@ export function attachMobileFolderTouchDrag(
     }
   };
 
-  const setActiveTarget = (next: MobileFolderDropTarget | null) => {
-    if (activeTarget?.targetEl === next?.targetEl) return;
+  const setActiveTarget = (next: FolderDropTarget | null) => {
+    if (activeTarget?.targetEl === next?.targetEl && activeTarget?.placement === next?.placement) return;
     if (activeTarget) {
-      activeTarget.targetEl.removeClass("is-drop-target");
+      showFolderDrop(activeTarget.targetEl, null);
     }
     activeTarget = next;
     if (activeTarget) {
-      activeTarget.targetEl.addClass("is-drop-target");
+      showFolderDrop(activeTarget.targetEl, activeTarget.placement);
       if (typeof navigator.vibrate === "function") {
         try {
           navigator.vibrate(8);
@@ -182,7 +270,7 @@ export function attachMobileFolderTouchDrag(
       ghostEl = null;
     }
     if (activeTarget) {
-      activeTarget.targetEl.removeClass("is-drop-target");
+      showFolderDrop(activeTarget.targetEl, null);
       activeTarget = null;
     }
   };
@@ -245,7 +333,7 @@ export function attachMobileFolderTouchDrag(
     }, 350);
 
     if (dropTarget) {
-      onDrop(sourcePath, dropTarget.targetFolderId);
+      onDrop(sourcePath, dropTarget.targetFolderId, dropTarget.placement);
     }
   };
 

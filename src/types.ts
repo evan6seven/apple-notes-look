@@ -22,6 +22,7 @@ export interface AppleNotesSettings {
   dateHeaderType: "mtime" | "ctime";
   selectedFolderId: string;
   collapsedFolders: string[];
+  orderedFolderPaths: string[];
   showRibbonInAppleNotesMode: boolean;
   includeSubfolderNotes: boolean;
   pinnedNonMarkdownPaths: string[];
@@ -45,6 +46,7 @@ export const DEFAULT_SETTINGS: AppleNotesSettings = {
   dateHeaderType: "mtime",
   selectedFolderId: "__all__",
   collapsedFolders: [],
+  orderedFolderPaths: [],
   showRibbonInAppleNotesMode: false,
   includeSubfolderNotes: false,
   pinnedNonMarkdownPaths: [],
