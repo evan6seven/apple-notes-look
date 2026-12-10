@@ -46,7 +46,7 @@ export class EditorChrome {
     this.toolbarEl = document.createElement("div");
     this.toolbarEl.className = "an-editor-toolbar";
 
-    // Left: Back button (mobile/compact) + Compose button (desktop)
+    // The compact editor header returns to the notes list.
     const leftGroup = this.toolbarEl.createDiv({ cls: "an-toolbar-group" });
 
     const backBtn = leftGroup.createEl("button", {
@@ -63,29 +63,7 @@ export class EditorChrome {
     setSvgIcon(composeBtn, ICONS.compose);
     composeBtn.addEventListener("click", () => this.callbacks.onCreateNote());
 
-    // Center: Checklist / Table / Attach glass pill (shown for Markdown notes)
-    this.centerPillEl = this.toolbarEl.createDiv({ cls: "an-glass-pill" });
-
-    const checklistBtn = this.centerPillEl.createEl("button", {
-      cls: "an-pill-btn an-icon-checklist",
-      attr: { "aria-label": "Checklist", title: "Toggle Checklist" },
-    });
-    setSvgIcon(checklistBtn, ICONS.checklist);
-    checklistBtn.addEventListener("click", () => this.toggleChecklist());
-
-    const tableBtn = this.centerPillEl.createEl("button", {
-      cls: "an-pill-btn an-icon-table",
-      attr: { "aria-label": "Insert Table", title: "Insert Table" },
-    });
-    setSvgIcon(tableBtn, ICONS.table);
-    tableBtn.addEventListener("click", () => this.insertTable());
-
-    const attachBtn = this.centerPillEl.createEl("button", {
-      cls: "an-pill-btn an-icon-attach",
-      attr: { "aria-label": "Attach File", title: "Attach File" },
-    });
-    setSvgIcon(attachBtn, ICONS.paperclip);
-    attachBtn.addEventListener("click", () => this.triggerFileAttach());
+    this.centerPillEl = this.createEditorPill(this.toolbarEl);
 
     // Right: More (...) + Search (desktop) | More (...) + Done (mobile)
     const rightGroup = this.toolbarEl.createDiv({
@@ -151,35 +129,13 @@ export class EditorChrome {
     setSvgIcon(closeSearchBtn, ICONS.close);
     closeSearchBtn.addEventListener("click", () => this.clearAndCloseSearch());
 
-    // Mobile-only floating bottom bar (Checklist / Table / Attach pill + Compose button)
+    // Mobile editor actions and Compose share the bottom bar.
     this.mobileBottomBarEl = document.createElement("div");
     this.mobileBottomBarEl.className =
       "an-mobile-bottom-bar an-mobile-editor-bottom";
 
-    this.mobileEditorPillEl = this.mobileBottomBarEl.createDiv({
-      cls: "an-glass-pill an-mobile-editor-pill",
-    });
-
-    const mChecklistBtn = this.mobileEditorPillEl.createEl("button", {
-      cls: "an-pill-btn an-icon-checklist",
-      attr: { "aria-label": "Checklist", title: "Toggle Checklist" },
-    });
-    setSvgIcon(mChecklistBtn, ICONS.checklist);
-    mChecklistBtn.addEventListener("click", () => this.toggleChecklist());
-
-    const mTableBtn = this.mobileEditorPillEl.createEl("button", {
-      cls: "an-pill-btn an-icon-table",
-      attr: { "aria-label": "Insert Table", title: "Insert Table" },
-    });
-    setSvgIcon(mTableBtn, ICONS.table);
-    mTableBtn.addEventListener("click", () => this.insertTable());
-
-    const mAttachBtn = this.mobileEditorPillEl.createEl("button", {
-      cls: "an-pill-btn an-icon-attach",
-      attr: { "aria-label": "Attach File", title: "Attach File" },
-    });
-    setSvgIcon(mAttachBtn, ICONS.paperclip);
-    mAttachBtn.addEventListener("click", () => this.triggerFileAttach());
+    this.mobileEditorPillEl = this.createEditorPill(this.mobileBottomBarEl);
+    this.mobileEditorPillEl.addClass("an-mobile-editor-pill");
 
     const mComposeBtn = this.mobileBottomBarEl.createEl("button", {
       cls: "an-glass-circle an-icon-compose",
@@ -189,9 +145,42 @@ export class EditorChrome {
     mComposeBtn.addEventListener("click", () => this.callbacks.onCreateNote());
   }
 
+  private createEditorPill(parent: HTMLElement): HTMLElement {
+    const pill = parent.createDiv({ cls: "an-glass-pill" });
+    const historyBtn = pill.createEl("button", {
+      cls: "an-pill-btn an-icon-back",
+      attr: { "aria-label": "Navigate back", title: "Navigate back" },
+    });
+    setSvgIcon(historyBtn, ICONS.chevronLeft);
+    historyBtn.addEventListener("click", () => this.executeCommand("app:go-back"));
+
+    const checklistBtn = pill.createEl("button", {
+      cls: "an-pill-btn an-icon-checklist",
+      attr: { "aria-label": "Checklist", title: "Toggle Checklist" },
+    });
+    setSvgIcon(checklistBtn, ICONS.checklist);
+    checklistBtn.addEventListener("click", () => this.toggleChecklist());
+
+    const tableBtn = pill.createEl("button", {
+      cls: "an-pill-btn an-icon-table",
+      attr: { "aria-label": "Insert Table", title: "Insert Table" },
+    });
+    setSvgIcon(tableBtn, ICONS.table);
+    tableBtn.addEventListener("click", () => this.insertTable());
+
+    const attachBtn = pill.createEl("button", {
+      cls: "an-pill-btn an-icon-attach",
+      attr: { "aria-label": "Attach File", title: "Attach File" },
+    });
+    setSvgIcon(attachBtn, ICONS.paperclip);
+    attachBtn.addEventListener("click", () => this.triggerFileAttach());
+
+    return pill;
+  }
+
   setMarkdownToolbarVisible(visible: boolean): void {
-    this.centerPillEl.classList.toggle("is-hidden", !visible);
-    this.mobileEditorPillEl.classList.toggle("is-hidden", !visible);
+    this.centerPillEl.classList.toggle("an-navigation-only", !visible);
+    this.mobileEditorPillEl.classList.toggle("an-navigation-only", !visible);
   }
 
   private async shareActiveNote(): Promise<void> {
@@ -394,6 +383,13 @@ export class EditorChrome {
     input.click();
   }
 
+  private executeCommand(id: string): void {
+    const app = this.app as App & {
+      commands?: { executeCommandById?: (id: string) => void };
+    };
+    app.commands?.executeCommandById?.(id);
+  }
+
   private openNoteMenu(e: MouseEvent): void {
     const mdView = this.getActiveMarkdownView();
     const file = this.app.workspace.getActiveFile() ?? mdView?.file ?? null;
@@ -453,12 +449,7 @@ export class EditorChrome {
           item
             .setTitle("Find in Note")
             .setIcon("search")
-            .onClick(() => {
-              const appWithCmd = this.app as unknown as {
-                commands?: { executeCommandById?: (id: string) => void };
-              };
-              appWithCmd.commands?.executeCommandById?.("editor:open-search");
-            })
+            .onClick(() => this.executeCommand("editor:open-search"))
         );
 
         menu.addItem((item) =>
@@ -469,12 +460,7 @@ export class EditorChrome {
                 : "Switch to Reading View"
             )
             .setIcon(mdView?.getMode() === "preview" ? "pencil" : "book-open")
-            .onClick(() => {
-              const appWithCmd = this.app as unknown as {
-                commands?: { executeCommandById?: (id: string) => void };
-              };
-              appWithCmd.commands?.executeCommandById?.("markdown:toggle-preview");
-            })
+            .onClick(() => this.executeCommand("markdown:toggle-preview"))
         );
       }
     }
@@ -482,12 +468,12 @@ export class EditorChrome {
     if (isMarkdown) {
       menu.addItem((item) =>
         item
-          .setTitle("Hide Properties")
-          .setIcon("eye-off")
-          .setChecked(settings.hideAllProperties)
+          .setTitle("Show Properties")
+          .setIcon("eye")
+          .setChecked(settings.showProperties)
           .onClick(() =>
             this.callbacks.onUpdateSettings({
-              hideAllProperties: !settings.hideAllProperties,
+              showProperties: !settings.showProperties,
             })
           )
       );

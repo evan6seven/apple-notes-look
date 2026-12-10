@@ -838,7 +838,7 @@ body.apple-notes-mode .an-glass-pill {
   -webkit-app-region: no-drag;
 }
 
-body.apple-notes-mode .an-glass-pill.is-hidden {
+body.apple-notes-mode .an-navigation-only button.an-pill-btn:not(.an-icon-back) {
   display: none !important;
 }
 
@@ -1043,7 +1043,7 @@ body.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-typ
 }
 
 /* ==========================================================================
-   Editor Typography, Centered Date Header, Inline Title & Hidden Properties
+   Editor Typography, Centered Date Header, Inline Title & Properties
    ========================================================================== */
 
 body.apple-notes-mode .workspace-split.mod-root {
@@ -1082,11 +1082,18 @@ body.apple-notes-mode .workspace-split.mod-root {
 body.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6 .cm-scroller,
 body.apple-notes-mode .workspace-split.mod-root .markdown-reading-view .markdown-preview-view {
   padding-top: 56px !important;
+  padding-bottom: 16px !important;
   padding-left: 34px !important;
   padding-right: 34px !important;
   font-family: var(--an-font-ui) !important;
   font-size: var(--font-text-size) !important;
   color: var(--an-editor-text) !important;
+}
+
+/* Obsidian sets inline bottom padding to half the viewport for scrolling past the last line. */
+body.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer > .cm-content,
+body.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view > .markdown-preview-view > .markdown-preview-sizer {
+  padding-bottom: 0 !important;
 }
 
 /* Centered Apple Notes timestamp directly above Inline Title */
@@ -1233,16 +1240,10 @@ body.apple-notes-mode input[type="checkbox"].task-list-item-checkbox:checked {
   border-color: var(--an-accent) !important;
 }
 
-/* Hide YAML frontmatter properties cleanly */
+/* Pin state is shown in the notes list. Keep the panel only when it has another row. */
+body.apple-notes-mode .workspace-split.mod-root .metadata-property[data-property-key="pinned" i],
+body.apple-notes-mode .workspace-split.mod-root .metadata-container:not(:has(.metadata-property:not([data-property-key="pinned" i], [hidden], .is-hidden))),
 body.apple-notes-mode.an-hide-all-properties .workspace-split.mod-root .metadata-container {
-  display: none !important;
-}
-
-body.apple-notes-mode .workspace-split.mod-root .metadata-property[data-property-key="pinned"] {
-  display: none !important;
-}
-
-body.apple-notes-mode .workspace-split.mod-root .metadata-container:not(:has(.metadata-property:not([data-property-key="pinned"]))) {
   display: none !important;
 }
 
@@ -2105,7 +2106,7 @@ body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-readin
   padding-top: calc(54px + env(safe-area-inset-top, 0px)) !important;
   padding-left: 20px !important;
   padding-right: 20px !important;
-  padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .an-editor-date-header {

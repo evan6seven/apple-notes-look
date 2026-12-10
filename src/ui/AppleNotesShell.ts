@@ -14,6 +14,7 @@ import {
   FOLDER_ALL_ID,
   FOLDER_ROOT_ID,
 } from "../types";
+import { installScrollHistory } from "./scrollHistory";
 import { EditorChrome } from "./EditorChrome";
 import { FoldersPane } from "./FoldersPane";
 import { NotesListPane } from "./NotesListPane";
@@ -39,6 +40,7 @@ export class AppleNotesShell {
   private editorChrome: EditorChrome | null = null;
   private mounted = false;
   private unsubscribeIndex: (() => void) | null = null;
+  private removeScrollHistoryHook: (() => void) | null = null;
 
   private compactMode = false;
   private compactView: CompactView = "notes";
@@ -131,6 +133,7 @@ export class AppleNotesShell {
     if (!workspaceEl || !rootSplitEl) return;
 
     this.mounted = true;
+    this.removeScrollHistoryHook = installScrollHistory(rootSplitEl);
     document.body.addClass("apple-notes-mode");
     document.body.classList.toggle("an-mobile-platform", Platform.isMobile);
     this.compactMode = this.computeCompactMode();
@@ -457,6 +460,8 @@ export class AppleNotesShell {
   unmount(): void {
     if (!this.mounted) return;
     this.mounted = false;
+    this.removeScrollHistoryHook?.();
+    this.removeScrollHistoryHook = null;
 
     if (this.unsubscribeIndex) {
       this.unsubscribeIndex();
@@ -558,7 +563,7 @@ export class AppleNotesShell {
     if (!this.mounted) return;
     const s = this.callbacks.getSettings();
     document.body.classList.toggle("an-sidebar-collapsed", s.sidebarCollapsed);
-    document.body.classList.toggle("an-hide-all-properties", s.hideAllProperties);
+    document.body.classList.toggle("an-hide-all-properties", !s.showProperties);
     document.body.classList.toggle("an-show-ribbon", s.showRibbonInAppleNotesMode);
   }
 

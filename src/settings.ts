@@ -141,15 +141,13 @@ export class AppleNotesSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("Editor & appearance").setHeading();
 
     new Setting(containerEl)
-      .setName("Hide all frontmatter properties")
-      .setDesc(
-        "Hide the entire Obsidian Properties block in Apple Notes mode. When off, only the `pinned` property stays hidden."
-      )
+      .setName("Show note properties")
+      .setDesc("Use Obsidian’s property display setting in Apple Notes mode.")
       .addToggle((toggle) =>
         toggle
-          .setValue(this.plugin.settings.hideAllProperties)
+          .setValue(this.plugin.settings.showProperties)
           .onChange(async (value) => {
-            await this.plugin.updateSettings({ hideAllProperties: value });
+            await this.plugin.updateSettings({ showProperties: value });
           })
       );
 

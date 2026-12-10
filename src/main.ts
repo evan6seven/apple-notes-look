@@ -253,8 +253,9 @@ export default class AppleNotesPlugin extends Plugin {
   }
 
   private async loadSettings(): Promise<void> {
-    const saved = await this.loadData();
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, saved ?? {});
+    // Older installs saved hideAllProperties even when it was just the default.
+    const { hideAllProperties: _legacy, ...saved } = (await this.loadData()) ?? {};
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
   }
 
   private async saveSettings(): Promise<void> {

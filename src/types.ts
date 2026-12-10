@@ -18,7 +18,7 @@ export interface AppleNotesSettings {
   pinnedCollapsed: boolean;
   excludedFolders: string[];
   hideAttachmentFolder: boolean;
-  hideAllProperties: boolean;
+  showProperties: boolean;
   dateHeaderType: "mtime" | "ctime";
   selectedFolderId: string;
   collapsedFolders: string[];
@@ -41,7 +41,7 @@ export const DEFAULT_SETTINGS: AppleNotesSettings = {
   pinnedCollapsed: false,
   excludedFolders: [],
   hideAttachmentFolder: true,
-  hideAllProperties: true,
+  showProperties: true,
   dateHeaderType: "mtime",
   selectedFolderId: "__all__",
   collapsedFolders: [],
