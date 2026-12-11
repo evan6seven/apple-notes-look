@@ -37,6 +37,10 @@ export const ICONS = {
 
   trash: `<svg viewBox="0 0 38 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M3 10H35"/><path d="M13 10V6.5C13 4.57 14.57 3 16.5 3H21.5C23.43 3 25 4.57 25 6.5V10"/><path d="M7 10L9.1 37.2C9.27 39.35 11.06 41 13.22 41H24.78C26.94 41 28.73 39.35 28.9 37.2L31 10"/><path d="M15 17.5V33.5"/><path d="M23 17.5V33.5"/></svg>`,
 
+  expand: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+
+  collapse: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+
 };
 
 const svgParser = new DOMParser();

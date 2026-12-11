@@ -14,6 +14,7 @@ import {
   FOLDER_ALL_ID,
   FOLDER_ROOT_ID,
 } from "../types";
+import { BasePopoverController } from "./BasePopover";
 import { installScrollHistory } from "./scrollHistory";
 import {
   applyEditorSearchHighlight,
@@ -47,6 +48,7 @@ export class AppleNotesShell {
   private foldersPane: FoldersPane | null = null;
   private notesPane: NotesListPane | null = null;
   private editorChrome: EditorChrome | null = null;
+  private basePopover: BasePopoverController | null = null;
   private mounted = false;
   private unsubscribeIndex: (() => void) | null = null;
   private removeScrollHistoryHook: (() => void) | null = null;
@@ -67,6 +69,7 @@ export class AppleNotesShell {
   private suppressAutoEditorJump = false;
   private currentSearchQuery = "";
   private activeMatchIndexByPath = new Map<string, number>();
+  private lastActiveFilePath: string | null = null;
 
   constructor(app: App, index: NoteIndex, callbacks: ShellCallbacks) {
     this.app = app;
@@ -143,6 +146,7 @@ export class AppleNotesShell {
 
     this.mounted = true;
     this.removeScrollHistoryHook = installScrollHistory(rootSplitEl);
+    this.basePopover = new BasePopoverController(rootSplitEl);
     document.body.addClass("apple-notes-mode");
     document.body.classList.toggle("an-mobile-platform", Platform.isMobile);
     this.compactMode = this.computeCompactMode();
@@ -434,6 +438,8 @@ export class AppleNotesShell {
     this.currentSearchQuery = "";
     this.activeMatchIndexByPath.clear();
     this.applySearchHighlightsToAllViews(null);
+    this.basePopover?.destroy();
+    this.basePopover = null;
     this.removeScrollHistoryHook?.();
     this.removeScrollHistoryHook = null;
 
@@ -570,7 +576,13 @@ export class AppleNotesShell {
 
   onActiveFileChange(file: TFile | null): void {
     if (!this.mounted) return;
-    this.notesPane?.setActiveFile(file?.path ?? null);
+    const nextPath = file?.path ?? null;
+    if (nextPath !== this.lastActiveFilePath) {
+      this.lastActiveFilePath = nextPath;
+      this.basePopover?.close();
+    }
+    this.notesPane?.setActiveFile(nextPath);
+    this.basePopover?.scheduleScan();
     if (
       this.compactMode &&
       !this.suppressAutoEditorJump &&
@@ -612,8 +624,10 @@ export class AppleNotesShell {
       }
     }
     this.editorChrome?.updateDateHeaderForActiveView();
+    this.basePopover?.scheduleScan();
     window.setTimeout(() => {
       this.editorChrome?.updateDateHeaderForActiveView();
+      this.basePopover?.scheduleScan();
     }, 100);
   }
 

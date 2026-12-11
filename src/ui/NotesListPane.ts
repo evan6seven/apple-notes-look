@@ -67,6 +67,8 @@ export class NotesListPane {
   private searchQuery = "";
   private renderedOrder: NoteMeta[] = [];
   private closeOpenSwipe: (() => void) | null = null;
+  private lastRenderContextKey: string | null = null;
+  private reorderAnimEndTime = 0;
 
   constructor(
     app: App,
@@ -307,9 +309,72 @@ export class NotesListPane {
   render(): void {
     const settings = this.getSettings();
     const scrollTop = this.scrollEl.scrollTop;
+    const isCompact = this.callbacks.isCompactMode();
 
     const folderName = this.index.getFolderDisplayName(settings.selectedFolderId);
     const hasSearch = Boolean(this.searchQuery.trim());
+    const contextKey = [
+      settings.selectedFolderId,
+      this.searchQuery.trim(),
+      settings.sortBy,
+      settings.sortOrder,
+      settings.groupByDate ? "1" : "0",
+      settings.includeSubfolderNotes ? "1" : "0",
+      settings.pinnedCollapsed ? "1" : "0",
+      isCompact ? "1" : "0",
+    ].join("\0");
+
+    const reducedMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isVisible =
+      !isCompact || document.body.dataset.anMobileView === "notes";
+    const containerRectBefore = this.scrollEl.getBoundingClientRect();
+    const canAnimate =
+      !reducedMotion &&
+      isVisible &&
+      this.lastRenderContextKey === contextKey &&
+      this.renderedOrder.length > 0 &&
+      containerRectBefore.height > 0 &&
+      typeof Element.prototype.animate === "function";
+
+    const prevCardRects = new Map<
+      string,
+      { top: number; height: number; visible: boolean }
+    >();
+    const prevSectionTops = new Map<string, number>();
+    const prevIndexByPath = new Map<string, number>();
+
+    if (canAnimate) {
+      this.renderedOrder.forEach((n, idx) => prevIndexByPath.set(n.path, idx));
+      this.scrollEl
+        .querySelectorAll<HTMLElement>(".an-note-card[data-note-path]")
+        .forEach((card) => {
+          const path = card.dataset.notePath;
+          if (!path) return;
+          const rect = card.getBoundingClientRect();
+          const visible =
+            rect.bottom > containerRectBefore.top &&
+            rect.top < containerRectBefore.bottom;
+          prevCardRects.set(path, {
+            top: rect.top,
+            height: rect.height,
+            visible,
+          });
+        });
+      this.scrollEl
+        .querySelectorAll<HTMLElement>(
+          ".an-list-section-header[data-section-key]"
+        )
+        .forEach((header) => {
+          const key = header.dataset.sectionKey;
+          if (!key) return;
+          prevSectionTops.set(key, header.getBoundingClientRect().top);
+        });
+    }
+
+    this.lastRenderContextKey = contextKey;
+
     const notes = this.index.getNotesForFolder(
       hasSearch ? FOLDER_ALL_ID : settings.selectedFolderId,
       this.searchQuery
@@ -352,7 +417,6 @@ export class NotesListPane {
       });
     }
 
-    const isCompact = this.callbacks.isCompactMode();
     const subfolders =
       isCompact && !this.searchQuery.trim()
         ? this.index.getDirectSubfolders(settings.selectedFolderId)
@@ -474,6 +538,7 @@ export class NotesListPane {
       if (topHits.length > 0) {
         const topHeader = this.scrollEl.createDiv({
           cls: "an-list-section-header",
+          attr: { "data-section-key": "Top Hits" },
         });
         topHeader.createSpan({
           cls: "an-list-section-title",
@@ -489,6 +554,7 @@ export class NotesListPane {
       if (restNotes.length > 0) {
         const notesHeader = this.scrollEl.createDiv({
           cls: "an-list-section-header",
+          attr: { "data-section-key": "Notes" },
         });
         notesHeader.createSpan({
           cls: "an-list-section-title",
@@ -502,6 +568,9 @@ export class NotesListPane {
       }
 
       this.scrollEl.scrollTop = scrollTop;
+      if (canAnimate) {
+        this.animateListReorder(prevCardRects, prevSectionTops, prevIndexByPath);
+      }
       return;
     }
 
@@ -512,6 +581,7 @@ export class NotesListPane {
     if (pinned.length > 0) {
       const sectionHeader = this.scrollEl.createDiv({
         cls: "an-list-section-header is-collapsible",
+        attr: { "data-section-key": "Pinned" },
       });
       sectionHeader.createSpan({
         cls: "an-list-section-title",
@@ -550,6 +620,7 @@ export class NotesListPane {
           currentBucket = bucket;
           const header = this.scrollEl.createDiv({
             cls: "an-list-section-header",
+            attr: { "data-section-key": bucket },
           });
           header.createSpan({ cls: "an-list-section-title", text: bucket });
           groupEl = this.scrollEl.createDiv({ cls: "an-list-group" });
@@ -561,6 +632,7 @@ export class NotesListPane {
       if (pinned.length > 0) {
         const header = this.scrollEl.createDiv({
           cls: "an-list-section-header",
+          attr: { "data-section-key": "Notes" },
         });
         header.createSpan({ cls: "an-list-section-title", text: "Notes" });
       }
@@ -572,6 +644,186 @@ export class NotesListPane {
     }
 
     this.scrollEl.scrollTop = scrollTop;
+    if (canAnimate) {
+      this.animateListReorder(prevCardRects, prevSectionTops, prevIndexByPath);
+    }
+  }
+
+  private animateListReorder(
+    prevCardRects: Map<string, { top: number; height: number; visible: boolean }>,
+    prevSectionTops: Map<string, number>,
+    prevIndexByPath: Map<string, number>
+  ): void {
+    const newIndexByPath = new Map<string, number>();
+    let orderChanged = this.renderedOrder.length !== prevIndexByPath.size;
+    this.renderedOrder.forEach((n, idx) => {
+      newIndexByPath.set(n.path, idx);
+      if (prevIndexByPath.get(n.path) !== idx) {
+        orderChanged = true;
+      }
+    });
+
+    const containerRect = this.scrollEl.getBoundingClientRect();
+    if (containerRect.height <= 0) return;
+
+    // If the active note was visible and just moved above the current scroll viewport
+    // (e.g. edited an older note so it jumped to the top of Today), keep it in view.
+    if (orderChanged && this.activeFilePath) {
+      const prevActive = prevCardRects.get(this.activeFilePath);
+      const prevIdx = prevIndexByPath.get(this.activeFilePath);
+      const nextIdx = newIndexByPath.get(this.activeFilePath);
+      if (
+        prevActive?.visible &&
+        prevIdx !== undefined &&
+        nextIdx !== undefined &&
+        nextIdx < prevIdx
+      ) {
+        const activeCard = Array.from(
+          this.scrollEl.querySelectorAll<HTMLElement>(
+            ".an-note-card[data-note-path]"
+          )
+        ).find((el) => el.dataset.notePath === this.activeFilePath);
+        if (activeCard) {
+          const activeRect = activeCard.getBoundingClientRect();
+          if (activeRect.top < containerRect.top) {
+            if (nextIdx === 0) {
+              this.scrollEl.scrollTop = 0;
+            } else {
+              this.scrollEl.scrollTop = Math.max(
+                0,
+                this.scrollEl.scrollTop + (activeRect.top - containerRect.top) - 42
+              );
+            }
+          }
+        }
+      }
+    }
+
+    const now = performance.now();
+    const inFlight = now < this.reorderAnimEndTime;
+    if (!orderChanged && !inFlight) return;
+
+    const EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+    const duration = orderChanged
+      ? 380
+      : Math.max(90, Math.min(380, this.reorderAnimEndTime - now));
+    if (orderChanged) {
+      this.reorderAnimEndTime = now + duration;
+    }
+
+    const maxDelta = containerRect.height + 80;
+    const viewTop = containerRect.top - 120;
+    const viewBottom = containerRect.bottom + 120;
+
+    // Animate section headers (glide existing headers, gently reveal newly created ones)
+    this.scrollEl
+      .querySelectorAll<HTMLElement>(".an-list-section-header[data-section-key]")
+      .forEach((header) => {
+        const key = header.dataset.sectionKey;
+        if (!key) return;
+        const rect = header.getBoundingClientRect();
+        const isNearView = rect.bottom > viewTop && rect.top < viewBottom;
+        const prevTop = prevSectionTops.get(key);
+
+        if (prevTop === undefined) {
+          if (isNearView && orderChanged) {
+            header.animate(
+              [
+                { opacity: 0, transform: "translate3d(0, -6px, 0)" },
+                { opacity: 1, transform: "translate3d(0, 0, 0)" },
+              ],
+              { duration: Math.min(260, duration), easing: EASE }
+            );
+          }
+          return;
+        }
+
+        const rawDy = prevTop - rect.top;
+        if (Math.abs(rawDy) < 1) return;
+        const wasNearView = prevTop + rect.height > viewTop && prevTop < viewBottom;
+        if (!isNearView && !wasNearView) return;
+
+        const dy = Math.max(-maxDelta, Math.min(maxDelta, rawDy));
+        header.animate(
+          [
+            { transform: `translate3d(0, ${dy}px, 0)` },
+            { transform: "translate3d(0, 0, 0)" },
+          ],
+          { duration, easing: EASE }
+        );
+      });
+
+    // Animate note cards with Apple Notes FLIP gliding
+    this.scrollEl
+      .querySelectorAll<HTMLElement>(".an-note-card[data-note-path]")
+      .forEach((card) => {
+        const path = card.dataset.notePath;
+        if (!path) return;
+        const rect = card.getBoundingClientRect();
+        const isNearView = rect.bottom > viewTop && rect.top < viewBottom;
+        const prev = prevCardRects.get(path);
+
+        if (!prev) {
+          if (isNearView && orderChanged) {
+            card.animate(
+              [
+                {
+                  opacity: 0,
+                  transform: "translate3d(0, -10px, 0) scale(0.985)",
+                },
+                {
+                  opacity: 1,
+                  transform: "translate3d(0, 0, 0) scale(1)",
+                },
+              ],
+              { duration: Math.min(300, duration), easing: EASE }
+            );
+          }
+          return;
+        }
+
+        const rawDy = prev.top - rect.top;
+        if (Math.abs(rawDy) < 1) return;
+        const wasNearView = prev.top + prev.height > viewTop && prev.top < viewBottom;
+        if (!isNearView && !wasNearView) return;
+
+        const dy = Math.max(-maxDelta, Math.min(maxDelta, rawDy));
+        const prevIdx = prevIndexByPath.get(path);
+        const nextIdx = newIndexByPath.get(path);
+        const isPromoted =
+          dy > 2 &&
+          ((prevIdx !== undefined && nextIdx !== undefined && nextIdx < prevIdx) ||
+            path === this.activeFilePath);
+
+        const isDark = document.body.hasClass("theme-dark");
+        const liftShadow = isDark
+          ? "0 6px 18px rgba(0, 0, 0, 0.42)"
+          : "0 4px 14px rgba(0, 0, 0, 0.11)";
+        const keyframes: Keyframe[] = isPromoted
+          ? [
+              {
+                transform: `translate3d(0, ${dy}px, 0)`,
+                boxShadow: liftShadow,
+              },
+              {
+                transform: "translate3d(0, 0, 0)",
+                boxShadow: "0 0 0 rgba(0, 0, 0, 0)",
+              },
+            ]
+          : [
+              { transform: `translate3d(0, ${dy}px, 0)` },
+              { transform: "translate3d(0, 0, 0)" },
+            ];
+
+        const anim = card.animate(keyframes, { duration, easing: EASE });
+
+        if (isPromoted) {
+          card.addClass("is-reordering-promoted");
+          const cleanup = () => card.removeClass("is-reordering-promoted");
+          anim.addEventListener("finish", cleanup, { once: true });
+          anim.addEventListener("cancel", cleanup, { once: true });
+        }
+      });
   }
 
   private renderNoteCard(
