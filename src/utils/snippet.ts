@@ -13,7 +13,7 @@ const IMAGE_EXTENSIONS = new Set([
   "heif",
 ]);
 
-const FRONTMATTER_RE = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
+export const FRONTMATTER_RE = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
 const WIKI_EMBED_RE = /!\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]/g;
 const MD_IMAGE_RE = /!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 
@@ -86,7 +86,7 @@ function findFirstThumbnail(
   return { url: null, path: null };
 }
 
-function cleanLine(raw: string): string {
+export function cleanLine(raw: string): string {
   let line = raw.trim();
   if (!line) return "";
 
@@ -154,14 +154,19 @@ export function extractNoteContent(
     if (!snippet) {
       snippet = cleaned.length > 140 ? `${cleaned.slice(0, 140)}…` : cleaned;
     }
-    if (cleanedLines.length < 40) {
-      cleanedLines.push(cleaned);
-    }
+    cleanedLines.push(cleaned);
   }
+
+  const cleanedText = cleanedLines.join(" ");
+  const normalizedRaw = rawContent.replace(/\s+/g, " ").trim();
+  const searchableText =
+    normalizedRaw && normalizedRaw !== cleanedText
+      ? `${cleanedText}\n${normalizedRaw}`.toLowerCase()
+      : cleanedText.toLowerCase();
 
   return {
     snippet: snippet || "No additional text",
-    searchableText: cleanedLines.join(" ").toLowerCase(),
+    searchableText,
     thumbnailUrl: thumbnail.url,
     thumbnailPath: thumbnail.path,
   };

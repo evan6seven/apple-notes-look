@@ -16,6 +16,13 @@ import {
   canNestFolder,
 } from "../utils/folderDrag";
 import { ICONS, setSvgIcon } from "../utils/icons";
+import {
+  buildMatchSnippet,
+  parseSearchTerms,
+  renderHighlightedRanges,
+  renderHighlightedText,
+  scoreSearchMatch,
+} from "../utils/search";
 
 export interface NotesListCallbacks {
   onSelectNote: (file: TFile, focusEditor?: boolean) => void;
@@ -302,14 +309,19 @@ export class NotesListPane {
     const scrollTop = this.scrollEl.scrollTop;
 
     const folderName = this.index.getFolderDisplayName(settings.selectedFolderId);
+    const hasSearch = Boolean(this.searchQuery.trim());
     const notes = this.index.getNotesForFolder(
-      settings.selectedFolderId,
+      hasSearch ? FOLDER_ALL_ID : settings.selectedFolderId,
       this.searchQuery
     );
 
-    this.titleEl.setText(folderName);
+    this.titleEl.setText(hasSearch ? "Search" : folderName);
     this.countEl.setText(
-      notes.length === 1 ? "1 note" : `${notes.length} notes`
+      hasSearch
+        ? `Found ${notes.length === 1 ? "1 note" : `${notes.length} notes`}`
+        : notes.length === 1
+          ? "1 note"
+          : `${notes.length} notes`
     );
 
     this.scrollEl.empty();
@@ -322,23 +334,22 @@ export class NotesListPane {
     });
     mobileLargeHeader.createDiv({
       cls: "an-mobile-notes-large-title",
-      text: folderName,
+      text: hasSearch ? "Search" : folderName,
     });
     mobileLargeHeader.createDiv({
       cls: "an-mobile-notes-large-count",
-      text: notes.length === 1 ? "1 Note" : `${notes.length} Notes`,
+      text: hasSearch
+        ? `Found ${notes.length === 1 ? "1 Note" : `${notes.length} Notes`}`
+        : notes.length === 1
+          ? "1 Note"
+          : `${notes.length} Notes`,
     });
 
-    if (this.searchQuery.trim()) {
-      const banner = this.scrollEl.createDiv({ cls: "an-search-status" });
-      banner.createSpan({
-        text: `Filtering by “${this.searchQuery.trim()}”`,
+    if (hasSearch) {
+      this.scrollEl.createDiv({
+        cls: "an-search-status",
+        text: `Found ${notes.length === 1 ? "1 note" : `${notes.length} notes`}`,
       });
-      const clearBtn = banner.createEl("button", {
-        cls: "an-search-status-clear",
-        text: "Clear",
-      });
-      clearBtn.addEventListener("click", () => this.callbacks.onClearSearch());
     }
 
     const isCompact = this.callbacks.isCompactMode();
@@ -438,7 +449,61 @@ export class NotesListPane {
     const showFolderBadge =
       settings.selectedFolderId === FOLDER_ALL_ID ||
       settings.includeSubfolderNotes ||
-      Boolean(this.searchQuery.trim());
+      hasSearch;
+
+    if (hasSearch) {
+      const searchTerms = parseSearchTerms(this.searchQuery);
+      let topHits: NoteMeta[];
+      let restNotes: NoteMeta[];
+
+      if (notes.length > 2) {
+        const ranked = [...notes].sort((a, b) => {
+          const diff =
+            scoreSearchMatch(b, searchTerms, this.searchQuery) -
+            scoreSearchMatch(a, searchTerms, this.searchQuery);
+          return diff !== 0 ? diff : b.mtime - a.mtime;
+        });
+        topHits = ranked.slice(0, 2);
+        const topHitPaths = new Set(topHits.map((n) => n.path));
+        restNotes = notes.filter((n) => !topHitPaths.has(n.path));
+      } else {
+        topHits = notes;
+        restNotes = [];
+      }
+
+      if (topHits.length > 0) {
+        const topHeader = this.scrollEl.createDiv({
+          cls: "an-list-section-header",
+        });
+        topHeader.createSpan({
+          cls: "an-list-section-title",
+          text: "Top Hits",
+        });
+        const topGroup = this.scrollEl.createDiv({ cls: "an-list-group" });
+        for (const note of topHits) {
+          this.renderedOrder.push(note);
+          this.renderNoteCard(topGroup, note, showFolderBadge, searchTerms);
+        }
+      }
+
+      if (restNotes.length > 0) {
+        const notesHeader = this.scrollEl.createDiv({
+          cls: "an-list-section-header",
+        });
+        notesHeader.createSpan({
+          cls: "an-list-section-title",
+          text: "Notes",
+        });
+        const notesGroup = this.scrollEl.createDiv({ cls: "an-list-group" });
+        for (const note of restNotes) {
+          this.renderedOrder.push(note);
+          this.renderNoteCard(notesGroup, note, showFolderBadge, searchTerms);
+        }
+      }
+
+      this.scrollEl.scrollTop = scrollTop;
+      return;
+    }
 
     const pinned = notes.filter((n) => n.pinned);
     const regular = notes.filter((n) => !n.pinned);
@@ -512,7 +577,8 @@ export class NotesListPane {
   private renderNoteCard(
     container: HTMLElement,
     note: NoteMeta,
-    showFolderBadge: boolean
+    showFolderBadge: boolean,
+    searchTerms: string[] = []
   ): void {
     const settings = this.getSettings();
     const isSelected = this.activeFilePath === note.path;
@@ -554,20 +620,37 @@ export class NotesListPane {
       });
       setSvgIcon(baseIcon, ICONS.table);
     }
-    titleRow.createDiv({
+    const titleEl = titleRow.createDiv({
       cls: "an-note-title",
-      text: note.title,
     });
+    if (searchTerms.length > 0) {
+      renderHighlightedText(titleEl, note.title, searchTerms);
+    } else {
+      titleEl.setText(note.title);
+    }
 
     const metaRow = mainCol.createDiv({ cls: "an-note-meta" });
     metaRow.createSpan({
       cls: "an-note-date",
       text: formatShortNoteDate(ts),
     });
-    metaRow.createSpan({
+    const snippetEl = metaRow.createSpan({
       cls: "an-note-snippet",
-      text: note.snippet || "No additional text",
     });
+    if (searchTerms.length > 0) {
+      const matchSnippet = buildMatchSnippet(
+        note.rawContent,
+        note.snippet || "No additional text",
+        searchTerms
+      );
+      renderHighlightedRanges(
+        snippetEl,
+        matchSnippet.text,
+        matchSnippet.highlights
+      );
+    } else {
+      snippetEl.setText(note.snippet || "No additional text");
+    }
 
     if (showFolderBadge) {
       const folderRow = mainCol.createDiv({ cls: "an-note-folder" });

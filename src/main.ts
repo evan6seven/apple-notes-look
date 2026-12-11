@@ -5,6 +5,7 @@ import { isSupportedNoteFile, NoteIndex } from "./index/NoteIndex";
 import { AppleNotesSettingTab } from "./settings";
 import { AppleNotesSettings, DEFAULT_SETTINGS } from "./types";
 import { AppleNotesShell } from "./ui/AppleNotesShell";
+import { searchHighlightExtension } from "./ui/searchHighlight";
 import { ICONS } from "./utils/icons";
 
 const RIBBON_ICON_ID = "apple-notes-look-icon";
@@ -30,6 +31,7 @@ export default class AppleNotesPlugin extends Plugin {
           : []
       )
     );
+    this.registerEditorExtension(searchHighlightExtension);
 
     this.index = new NoteIndex(
       this.app,

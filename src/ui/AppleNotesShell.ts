@@ -15,11 +15,20 @@ import {
   FOLDER_ROOT_ID,
 } from "../types";
 import { installScrollHistory } from "./scrollHistory";
+import {
+  applyEditorSearchHighlight,
+  scrollEditorToMatch,
+} from "./searchHighlight";
 import { EditorChrome } from "./EditorChrome";
 import { FoldersPane } from "./FoldersPane";
 import { NotesListPane } from "./NotesListPane";
 import { MoveToFolderModal } from "./PromptModal";
 import { canNestFolder, FolderPlacement } from "../utils/folderDrag";
+import {
+  findDocumentMatchOffsets,
+  MatchRange,
+  parseSearchTerms,
+} from "../utils/search";
 
 const COMPACT_BREAKPOINT_PX = 768;
 
@@ -56,6 +65,8 @@ export class AppleNotesShell {
   private swipeStartY: number | null = null;
   private swipeStartTime = 0;
   private suppressAutoEditorJump = false;
+  private currentSearchQuery = "";
+  private activeMatchIndexByPath = new Map<string, number>();
 
   constructor(app: App, index: NoteIndex, callbacks: ShellCallbacks) {
     this.app = app;
@@ -420,6 +431,9 @@ export class AppleNotesShell {
   unmount(): void {
     if (!this.mounted) return;
     this.mounted = false;
+    this.currentSearchQuery = "";
+    this.activeMatchIndexByPath.clear();
+    this.applySearchHighlightsToAllViews(null);
     this.removeScrollHistoryHook?.();
     this.removeScrollHistoryHook = null;
 
@@ -570,6 +584,9 @@ export class AppleNotesShell {
       }
     }
     this.editorChrome?.updateDateHeaderForActiveView();
+    if (this.currentSearchQuery.trim()) {
+      this.applySearchHighlightsToAllViews(null);
+    }
     window.setTimeout(() => {
       this.editorChrome?.updateDateHeaderForActiveView();
     }, 60);
@@ -625,7 +642,11 @@ export class AppleNotesShell {
   }
 
   private handleSearchChange(query: string): void {
+    this.currentSearchQuery = query;
+    this.activeMatchIndexByPath.clear();
     this.notesPane?.setSearchQuery(query);
+    const activePath = this.app.workspace.getActiveFile()?.path ?? null;
+    this.applySearchHighlightsToAllViews(query.trim() ? activePath : null, 0);
   }
 
   private handleSearchFromFolders(query: string): void {
@@ -652,7 +673,58 @@ export class AppleNotesShell {
   }
 
   private clearSearch(): void {
+    this.currentSearchQuery = "";
+    this.activeMatchIndexByPath.clear();
     this.notesPane?.clearAndCloseSearch();
+    this.applySearchHighlightsToAllViews(null);
+  }
+
+  private applySearchHighlightsToAllViews(
+    scrollFilePath: string | null = null,
+    matchIndex = 0
+  ): void {
+    const terms = parseSearchTerms(this.currentSearchQuery);
+    this.app.workspace.iterateRootLeaves((leaf) => {
+      if (!(leaf.view instanceof MarkdownView)) return;
+      const view = leaf.view;
+      const file = view.file;
+      if (terms.length === 0 || !file) {
+        applyEditorSearchHighlight(view, [], null);
+        return;
+      }
+      const shouldScroll =
+        scrollFilePath !== null && file.path === scrollFilePath;
+      let target: MatchRange | null = null;
+      if (shouldScroll || this.activeMatchIndexByPath.has(file.path)) {
+        const docText = view.editor.getValue();
+        const matches = findDocumentMatchOffsets(docText, terms);
+        if (matches.length > 0) {
+          const idx = shouldScroll
+            ? matchIndex
+            : this.activeMatchIndexByPath.get(file.path) ?? 0;
+          target = matches[idx % matches.length];
+        }
+      }
+      applyEditorSearchHighlight(
+        view,
+        terms,
+        shouldScroll ? target : null,
+        target ? target.from : null
+      );
+      if (shouldScroll && target) {
+        const scrollTarget = target;
+        window.requestAnimationFrame(() => {
+          if (view.file?.path === scrollFilePath) {
+            scrollEditorToMatch(view, scrollTarget);
+          }
+        });
+        window.setTimeout(() => {
+          if (view.file?.path === scrollFilePath) {
+            scrollEditorToMatch(view, scrollTarget);
+          }
+        }, 70);
+      }
+    });
   }
 
   toggleSidebar(): void {
@@ -702,13 +774,54 @@ export class AppleNotesShell {
 
   async openNote(file: TFile, focusEditor = false): Promise<void> {
     const leaf = this.getOrCreatePrimaryLeaf();
-    await leaf.openFile(file, { active: true });
+    const terms = parseSearchTerms(this.currentSearchQuery);
+    const wasSameFile = this.app.workspace.getActiveFile()?.path === file.path;
+
+    let matchIndex = 0;
+    let eState: Record<string, unknown> | undefined;
+
+    if (terms.length > 0 && file.extension === "md") {
+      if (wasSameFile && this.activeMatchIndexByPath.has(file.path)) {
+        matchIndex = (this.activeMatchIndexByPath.get(file.path) ?? 0) + 1;
+      }
+      this.activeMatchIndexByPath.set(file.path, matchIndex);
+
+      const rawContent = this.index.getNote(file.path)?.rawContent ?? "";
+      const matches = findDocumentMatchOffsets(rawContent, terms);
+      if (matches.length > 0) {
+        const chosen = matches[matchIndex % matches.length];
+        if (
+          leaf.view instanceof MarkdownView &&
+          leaf.view.getMode() === "preview"
+        ) {
+          const line =
+            rawContent.slice(0, chosen.from).split(/\r?\n/).length - 1;
+          eState = {
+            line,
+            match: {
+              content: rawContent,
+              matches: matches.map((m) => [m.from, m.to]),
+            },
+          };
+        }
+      }
+    }
+
+    await leaf.openFile(
+      file,
+      eState ? { active: true, eState } : { active: true }
+    );
     this.app.workspace.setActiveLeaf(leaf, { focus: focusEditor });
     this.notesPane?.setActiveFile(file.path);
     if (this.compactMode) {
       this.setCompactView("editor");
     }
     this.editorChrome?.updateDateHeaderForActiveView();
+
+    if (terms.length > 0 && file.extension === "md") {
+      this.applySearchHighlightsToAllViews(file.path, matchIndex);
+    }
+
     window.setTimeout(() => {
       this.editorChrome?.updateDateHeaderForActiveView();
       if (focusEditor && leaf.view instanceof MarkdownView) {

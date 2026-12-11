@@ -8,6 +8,7 @@ import {
   NoteMeta,
 } from "../types";
 import { getParentPath } from "../utils/folderDrag";
+import { parseSearchTerms } from "../utils/search";
 import { extractNoteContent } from "../utils/snippet";
 
 export type IndexListener = () => void;
@@ -36,7 +37,7 @@ function summarizeBaseYaml(raw: string): { snippet: string; searchableText: stri
     viewNames.length > 0 ? `Base · ${viewNames.join(", ")}` : "Base";
   return {
     snippet,
-    searchableText: `base ${viewNames.join(" ")} ${raw.slice(0, 800)}`.toLowerCase(),
+    searchableText: `base ${viewNames.join(" ")} ${raw}`.toLowerCase(),
   };
 }
 
@@ -48,6 +49,7 @@ export class NoteIndex {
   private listeners = new Set<IndexListener>();
   private notifyTimer: number | null = null;
   private isIndexing = false;
+  private needsReindex = false;
 
   constructor(
     app: App,
@@ -132,33 +134,40 @@ export class NoteIndex {
   }
 
   async indexAll(): Promise<void> {
-    if (this.isIndexing) return;
+    if (this.isIndexing) {
+      this.needsReindex = true;
+      return;
+    }
     this.isIndexing = true;
     try {
-      const files = this.app.vault
-        .getFiles()
-        .filter((f) => isSupportedNoteFile(f));
-      this.notes.clear();
+      do {
+        this.needsReindex = false;
+        const files = this.app.vault
+          .getFiles()
+          .filter((f) => isSupportedNoteFile(f));
+        this.notes.clear();
 
-      for (const file of files) {
-        if (this.isFileExcluded(file)) continue;
-        this.notes.set(file.path, this.buildBasicMeta(file));
-      }
-      this.scheduleNotify(true);
+        for (const file of files) {
+          if (this.isFileExcluded(file)) continue;
+          this.notes.set(file.path, this.buildBasicMeta(file));
+        }
+        this.scheduleNotify(true);
 
-      const BATCH_SIZE = 25;
-      for (let i = 0; i < files.length; i += BATCH_SIZE) {
-        const batch = files.slice(i, i + BATCH_SIZE);
-        await Promise.all(
-          batch.map(async (file) => {
-            if (this.isFileExcluded(file)) return;
-            await this.refreshFileContent(file, false);
-          })
-        );
-        this.scheduleNotify(false);
-        await new Promise((r) => window.setTimeout(r, 0));
-      }
-      this.scheduleNotify(true);
+        const BATCH_SIZE = 25;
+        for (let i = 0; i < files.length; i += BATCH_SIZE) {
+          if (this.needsReindex) break;
+          const batch = files.slice(i, i + BATCH_SIZE);
+          await Promise.all(
+            batch.map(async (file) => {
+              if (this.isFileExcluded(file)) return;
+              await this.refreshFileContent(file, false);
+            })
+          );
+          this.scheduleNotify(false);
+          await new Promise((r) => window.setTimeout(r, 0));
+        }
+        this.scheduleNotify(true);
+      } while (this.needsReindex);
     } finally {
       this.isIndexing = false;
     }
@@ -179,6 +188,7 @@ export class NoteIndex {
       mtime: file.stat.mtime,
       ctime: file.stat.ctime,
       snippet: fileType === "base" ? "Base" : "",
+      rawContent: "",
       searchableText: fileType === "base" ? "base" : "",
       thumbnailUrl: null,
       thumbnailPath: null,
@@ -213,6 +223,7 @@ export class NoteIndex {
           mtime: file.stat.mtime,
           ctime: file.stat.ctime,
           snippet: baseSummary.snippet,
+          rawContent: raw,
           searchableText: baseSummary.searchableText,
           thumbnailUrl: null,
           thumbnailPath: null,
@@ -230,6 +241,7 @@ export class NoteIndex {
           mtime: file.stat.mtime,
           ctime: file.stat.ctime,
           snippet: extracted.snippet,
+          rawContent: raw,
           searchableText: extracted.searchableText,
           thumbnailUrl: extracted.thumbnailUrl,
           thumbnailPath: extracted.thumbnailPath,
@@ -343,7 +355,7 @@ export class NoteIndex {
 
   getNotesForFolder(folderId: string, searchQuery = ""): NoteMeta[] {
     const settings = this.getSettings();
-    const q = searchQuery.trim().toLowerCase();
+    const terms = parseSearchTerms(searchQuery);
     const result: NoteMeta[] = [];
 
     for (const note of this.notes.values()) {
@@ -362,13 +374,9 @@ export class NoteIndex {
 
       if (!inFolder) continue;
 
-      if (q) {
-        const matches =
-          note.title.toLowerCase().includes(q) ||
-          note.snippet.toLowerCase().includes(q) ||
-          note.searchableText.includes(q) ||
-          note.folderLabel.toLowerCase().includes(q);
-        if (!matches) continue;
+      if (terms.length > 0) {
+        const haystack = `${note.title.toLowerCase()}\n${note.folderPath.toLowerCase()}\n${note.folderLabel.toLowerCase()}\n${note.snippet.toLowerCase()}\n${note.searchableText}`;
+        if (!terms.every((t) => haystack.includes(t))) continue;
       }
 
       result.push(note);

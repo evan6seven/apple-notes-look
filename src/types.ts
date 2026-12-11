@@ -68,6 +68,7 @@ export interface NoteMeta {
   mtime: number;
   ctime: number;
   snippet: string;
+  rawContent: string;
   searchableText: string;
   thumbnailUrl: string | null;
   thumbnailPath: string | null;

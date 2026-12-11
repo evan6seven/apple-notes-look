@@ -21,6 +21,10 @@ body.apple-notes-mode {
 
   --an-accent: #ffae00;
   --an-accent-strong: #f2a300;
+  --an-search-match-text: #e08d00;
+  --an-search-match-text-selected: #b56500;
+  --an-editor-match-bg: rgba(255, 208, 56, 0.34);
+  --an-editor-match-bg-active: rgba(255, 190, 20, 0.54);
   --text-accent: var(--an-accent-strong);
   --text-accent-hover: #d98e00;
   --link-color: var(--an-accent-strong);
@@ -72,6 +76,10 @@ body.apple-notes-mode.theme-dark {
 
   --an-accent: #ffbc1f;
   --an-accent-strong: #ffd056;
+  --an-search-match-text: #ffca3a;
+  --an-search-match-text-selected: #ffe680;
+  --an-editor-match-bg: rgba(255, 196, 46, 0.28);
+  --an-editor-match-bg-active: rgba(255, 196, 46, 0.48);
   --text-accent: var(--an-accent);
   --text-accent-hover: var(--an-accent-strong);
   --link-color: var(--an-accent);
@@ -505,30 +513,15 @@ body.apple-notes-mode:not(.an-compact-mode) .an-notes-header.is-search-open .an-
 }
 
 .an-search-status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  margin: 2px 2px 8px 2px;
-  border-radius: 8px;
-  background: var(--an-folder-hover-bg);
+  padding: 2px 6px 4px 6px;
+  margin: 0 0 2px 0;
   font-size: 12px;
-  color: var(--an-text-secondary);
+  font-weight: 500;
+  color: var(--an-text-muted);
 }
 
-body.apple-notes-mode button.an-search-status-clear {
-  appearance: none;
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: var(--an-accent-strong) !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  cursor: pointer;
-  padding: 2px 4px !important;
-  height: auto !important;
-  width: auto !important;
+body.apple-notes-mode.an-compact-mode .an-search-status {
+  display: none;
 }
 
 .an-notes-empty {
@@ -716,6 +709,23 @@ body.apple-notes-mode button.an-search-status-clear {
 
 .an-note-card.is-selected .an-note-snippet {
   color: var(--an-note-selected-muted);
+}
+
+.an-search-match {
+  color: var(--an-search-match-text);
+  font-weight: 600;
+}
+
+.an-note-title .an-search-match {
+  font-weight: 700;
+}
+
+.an-note-card.is-selected .an-search-match {
+  color: var(--an-search-match-text-selected);
+}
+
+body.apple-notes-mode.an-compact-mode .an-note-card.is-selected .an-search-match {
+  color: var(--an-search-match-text);
 }
 
 .an-note-folder {
@@ -1292,6 +1302,17 @@ body.apple-notes-mode .workspace-split.mod-root .cm-dropCursor {
 
 body.apple-notes-mode .workspace-split.mod-root .cm-selectionLayer .cm-selectionBackground {
   background: var(--text-selection) !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .an-editor-search-highlight {
+  background: var(--an-editor-match-bg);
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .an-editor-search-highlight-active {
+  background: var(--an-editor-match-bg-active);
 }
 
 body.apple-notes-mode .workspace-split.mod-root .cm-focused > .cm-scroller > .cm-cursorLayer {
