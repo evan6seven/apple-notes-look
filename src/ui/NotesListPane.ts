@@ -50,6 +50,9 @@ export class NotesListPane {
   private titleEl: HTMLElement;
   private countEl: HTMLElement;
   private scrollEl: HTMLElement;
+  private searchWrapEl: HTMLElement;
+  private desktopSearchInputEl: HTMLInputElement;
+  private desktopSearchExpanded = false;
   private mobileSearchInputEl: HTMLInputElement;
   private mobileSearchClearBtn: HTMLButtonElement;
 
@@ -98,7 +101,54 @@ export class NotesListPane {
     this.titleEl = titleGroup.createDiv({ cls: "an-notes-folder-title" });
     this.countEl = titleGroup.createDiv({ cls: "an-notes-folder-count" });
 
-    const moreBtn = this.headerEl.createEl("button", {
+    const actionsEl = this.headerEl.createDiv({
+      cls: "an-notes-header-actions",
+    });
+
+    this.searchWrapEl = actionsEl.createDiv({
+      cls: "an-search-pill-wrap an-desktop-only-wrap",
+    });
+
+    const searchBtn = this.searchWrapEl.createEl("button", {
+      cls: "an-glass-circle an-search-trigger an-icon-search",
+      attr: { "aria-label": "Search Notes", title: "Search Notes" },
+    });
+    setSvgIcon(searchBtn, ICONS.search);
+    searchBtn.addEventListener("click", () => this.openDesktopSearch());
+
+    const searchField = this.searchWrapEl.createDiv({
+      cls: "an-search-input-pill",
+    });
+    const desktopSearchIcon = searchField.createSpan({
+      cls: "an-search-inline-icon",
+    });
+    setSvgIcon(desktopSearchIcon, ICONS.search);
+
+    this.desktopSearchInputEl = searchField.createEl("input", {
+      type: "text",
+      cls: "an-search-input",
+      attr: { placeholder: "Search" },
+    });
+    this.desktopSearchInputEl.addEventListener("input", () => {
+      this.callbacks.onSearchChange(this.desktopSearchInputEl.value);
+    });
+    this.desktopSearchInputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        this.callbacks.onClearSearch();
+      }
+    });
+
+    const closeSearchBtn = searchField.createEl("button", {
+      cls: "an-search-close-btn",
+      attr: { "aria-label": "Clear Search", title: "Clear Search" },
+    });
+    setSvgIcon(closeSearchBtn, ICONS.close);
+    closeSearchBtn.addEventListener("click", () =>
+      this.callbacks.onClearSearch()
+    );
+
+    const moreBtn = actionsEl.createEl("button", {
       cls: "an-glass-circle an-notes-more-btn an-icon-more",
       attr: { "aria-label": "View Options", title: "View Options" },
     });
@@ -170,6 +220,24 @@ export class NotesListPane {
     this.mobileSearchInputEl.focus();
   }
 
+  openDesktopSearch(): void {
+    this.desktopSearchExpanded = true;
+    this.headerEl.addClass("is-search-open");
+    this.searchWrapEl.addClass("is-expanded");
+    window.setTimeout(() => {
+      this.desktopSearchInputEl.focus();
+      this.desktopSearchInputEl.select();
+    }, 10);
+  }
+
+  clearAndCloseSearch(): void {
+    this.desktopSearchExpanded = false;
+    this.headerEl.removeClass("is-search-open");
+    this.searchWrapEl.removeClass("is-expanded");
+    this.desktopSearchInputEl.value = "";
+    this.setSearchQuery("");
+  }
+
   animateSubfolderTransition(direction: "push" | "pop"): void {
     if (typeof this.scrollEl.animate !== "function") return;
     const fromX = direction === "push" ? "26%" : "-26%";
@@ -208,6 +276,18 @@ export class NotesListPane {
     this.searchQuery = query;
     if (this.mobileSearchInputEl.value !== query) {
       this.mobileSearchInputEl.value = query;
+    }
+    if (this.desktopSearchInputEl.value !== query) {
+      this.desktopSearchInputEl.value = query;
+    }
+    if (
+      !query &&
+      this.desktopSearchExpanded &&
+      document.activeElement !== this.desktopSearchInputEl
+    ) {
+      this.desktopSearchExpanded = false;
+      this.headerEl.removeClass("is-search-open");
+      this.searchWrapEl.removeClass("is-expanded");
     }
     this.mobileSearchClearBtn.classList.toggle("is-visible", query.length > 0);
     this.render();

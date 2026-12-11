@@ -463,6 +463,35 @@ body.apple-notes-mode.an-sidebar-collapsed button.an-collapsed-sidebar-btn {
   margin-top: 1px;
 }
 
+.an-notes-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+  -webkit-app-region: no-drag;
+}
+
+body.apple-notes-mode:not(.an-compact-mode) .an-notes-header.is-search-open .an-notes-header-title {
+  display: none;
+}
+
+body.apple-notes-mode:not(.an-compact-mode) .an-notes-header.is-search-open .an-notes-header-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+body.apple-notes-mode:not(.an-compact-mode) .an-notes-header.is-search-open .an-search-pill-wrap.is-expanded {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+body.apple-notes-mode:not(.an-compact-mode) .an-notes-header.is-search-open .an-search-input-pill {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
 .an-notes-more-btn {
   -webkit-app-region: no-drag;
 }
@@ -846,7 +875,7 @@ body.apple-notes-mode .an-glass-pill {
   -webkit-app-region: no-drag;
 }
 
-body.apple-notes-mode .an-navigation-only button.an-pill-btn:not(.an-icon-back) {
+body.apple-notes-mode .an-navigation-only button.an-pill-btn:not(.an-icon-back):not(.an-icon-more) {
   display: none !important;
 }
 
@@ -907,6 +936,13 @@ body.apple-notes-mode button.an-icon-attach svg {
   width: auto;
 }
 
+body.apple-notes-mode button.an-pill-btn.an-icon-more svg {
+  max-width: 16px;
+  max-height: 5px;
+  width: 16px;
+  height: auto;
+}
+
 /* Floating Editor Toolbar — override Obsidian's .workspace-split.mod-vertical > * */
 body.apple-notes-mode .workspace-split.mod-root > .an-editor-toolbar {
   position: absolute !important;
@@ -948,7 +984,34 @@ body.theme-dark.apple-notes-mode .workspace-split.mod-root > .an-editor-toolbar 
   -webkit-app-region: no-drag;
 }
 
+body.apple-notes-mode:not(.an-compact-mode) .an-editor-toolbar .an-toolbar-left,
+body.apple-notes-mode:not(.an-compact-mode) .an-editor-toolbar .an-toolbar-right {
+  flex: 1 1 0;
+  min-width: 37px;
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+
+body.apple-notes-mode:not(.an-compact-mode) .an-editor-toolbar .an-toolbar-left {
+  justify-content: flex-start;
+}
+
+body.apple-notes-mode:not(.an-compact-mode) .an-editor-toolbar .an-toolbar-right {
+  justify-content: flex-end;
+}
+
+body.apple-notes-mode:not(.an-compact-mode) .an-editor-toolbar .an-toolbar-group > * {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+
+/* Keep the upper-right corner clear for Windows/Linux frameless window controls */
+body.apple-notes-mode:not(.an-compact-mode).is-hidden-frameless:not(.mod-macos) .an-editor-toolbar .an-toolbar-right {
+  min-width: 120px;
+}
+
 .an-editor-toolbar .an-glass-pill {
+  flex: 0 0 auto;
   pointer-events: auto;
 }
 
@@ -1394,6 +1457,7 @@ body.apple-notes-mode.an-compact-mode .an-shell-left {
   display: block !important;
   overflow: hidden !important;
   z-index: 2 !important;
+  pointer-events: none;
 }
 
 body.apple-notes-mode.an-compact-mode .an-folders-pane,
@@ -1420,12 +1484,17 @@ body.apple-notes-mode.an-compact-mode .an-notes-pane {
 }
 
 body.apple-notes-mode.an-compact-mode .workspace-split.mod-root {
-  z-index: 3 !important;
+  overflow: hidden !important;
+}
+
+/* The root stays in place so each pane participates in native mobile gestures. */
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root > :is(.workspace-tabs, .workspace-split) {
+  z-index: 3;
   box-shadow: -8px 0 24px rgba(0, 0, 0, 0.08);
 }
 
 body.theme-dark.apple-notes-mode.an-compact-mode .an-notes-pane,
-body.theme-dark.apple-notes-mode.an-compact-mode .workspace-split.mod-root {
+body.theme-dark.apple-notes-mode.an-compact-mode .workspace-split.mod-root > :is(.workspace-tabs, .workspace-split) {
   box-shadow: -8px 0 28px rgba(0, 0, 0, 0.45);
 }
 
@@ -1448,7 +1517,7 @@ body.theme-dark.apple-notes-mode.an-compact-mode .an-notes-pane::before {
 
 body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-folders-pane,
 body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-notes-pane,
-body.apple-notes-mode.an-compact-mode.an-transitions-ready .workspace-split.mod-root {
+body.apple-notes-mode.an-compact-mode.an-transitions-ready .workspace-split.mod-root > :not(.an-shell-left) {
   transition:
     transform 320ms cubic-bezier(0.32, 0.72, 0, 1),
     visibility 0s linear 320ms;
@@ -1468,7 +1537,7 @@ body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .an-folders
 }
 
 body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .an-notes-pane,
-body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .workspace-split.mod-root {
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="folders"] .workspace-split.mod-root > :not(.an-shell-left) {
   transform: translate3d(100%, 0, 0);
   visibility: hidden;
   pointer-events: none;
@@ -1492,7 +1561,7 @@ body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .an-notes-pan
   transition-delay: 0s, 0s;
 }
 
-body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .workspace-split.mod-root {
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="notes"] .workspace-split.mod-root > :not(.an-shell-left) {
   transform: translate3d(100%, 0, 0);
   visibility: hidden;
   pointer-events: none;
@@ -1511,7 +1580,7 @@ body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"] .an-notes-pa
   opacity: 1;
 }
 
-body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"] .workspace-split.mod-root {
+body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"] .workspace-split.mod-root > :not(.an-shell-left) {
   transform: translate3d(0, 0, 0);
   visibility: visible;
   pointer-events: auto;
@@ -1521,7 +1590,7 @@ body.apple-notes-mode.an-compact-mode[data-an-mobile-view="editor"] .workspace-s
 @media (prefers-reduced-motion: reduce) {
   body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-folders-pane,
   body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-notes-pane,
-  body.apple-notes-mode.an-compact-mode.an-transitions-ready .workspace-split.mod-root,
+  body.apple-notes-mode.an-compact-mode.an-transitions-ready .workspace-split.mod-root > :not(.an-shell-left),
   body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-folders-pane::before,
   body.apple-notes-mode.an-compact-mode.an-transitions-ready .an-notes-pane::before {
     transition-duration: 0.01ms !important;
@@ -1647,6 +1716,13 @@ body.apple-notes-mode.an-compact-mode.is-hidden-frameless.mod-macos .an-folders-
 body.apple-notes-mode.an-compact-mode.is-hidden-frameless.mod-macos .an-notes-header,
 body.apple-notes-mode.an-compact-mode.is-hidden-frameless.mod-macos .workspace-split.mod-root > .an-editor-toolbar {
   padding-left: 82px !important;
+}
+
+/* Narrow Windows/Linux desktop window controls clearance */
+body.apple-notes-mode.an-compact-mode.is-hidden-frameless:not(.mod-macos):not(.is-mobile):not(.an-mobile-platform) .an-folders-header,
+body.apple-notes-mode.an-compact-mode.is-hidden-frameless:not(.mod-macos):not(.is-mobile):not(.an-mobile-platform) .an-notes-header,
+body.apple-notes-mode.an-compact-mode.is-hidden-frameless:not(.mod-macos):not(.is-mobile):not(.an-mobile-platform) .workspace-split.mod-root > .an-editor-toolbar {
+  padding-right: 146px !important;
 }
 
 /* ==========================================================================

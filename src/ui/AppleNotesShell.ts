@@ -47,8 +47,6 @@ export class AppleNotesShell {
   private resizeHandler: (() => void) | null = null;
   private touchStartHandler: ((e: TouchEvent) => void) | null = null;
   private touchEndHandler: ((e: TouchEvent) => void) | null = null;
-  private blockDrawerTouchHandler: ((e: TouchEvent) => void) | null = null;
-  private rootSplitRef: HTMLElement | null = null;
   private focusInHandler: ((e: FocusEvent) => void) | null = null;
   private focusOutHandler: (() => void) | null = null;
   private viewportResizeHandler: (() => void) | null = null;
@@ -138,11 +136,11 @@ export class AppleNotesShell {
     document.body.classList.toggle("an-mobile-platform", Platform.isMobile);
     this.compactMode = this.computeCompactMode();
     this.compactView = "notes";
-    this.syncCompactMode();
     this.applySettingsClasses();
 
     this.shellLeftEl = document.createElement("div");
     this.shellLeftEl.className = "an-shell-left";
+    this.syncCompactMode();
 
     // Column 1: Folders
     this.foldersPane = new FoldersPane(
@@ -205,8 +203,6 @@ export class AppleNotesShell {
     this.shellLeftEl.appendChild(this.notesPane.el);
     this.shellLeftEl.appendChild(splitter2);
 
-    workspaceEl.insertBefore(this.shellLeftEl, workspaceEl.firstChild);
-
     // Column 3 overlay: Editor Toolbar
     this.editorChrome = new EditorChrome(
       this.app,
@@ -219,7 +215,6 @@ export class AppleNotesShell {
         onDeleteNote: (file) => void this.deleteNote(file),
         onDuplicateNote: (file) => void this.duplicateNote(file),
         onMoveNotePrompt: (file) => this.promptMoveNote(file),
-        onSearchChange: (q) => this.handleSearchChange(q),
         onToggleSidebar: () => this.toggleSidebar(),
         onUpdateSettings: (partial) => void this.handleSettingsUpdate(partial),
         onOpenObsidianDrawer: () => this.openObsidianLeftDrawer(),
@@ -229,7 +224,6 @@ export class AppleNotesShell {
 
     rootSplitEl.prepend(this.editorChrome.toolbarEl);
     rootSplitEl.appendChild(this.editorChrome.mobileBottomBarEl);
-    this.rootSplitRef = rootSplitEl;
 
     // Ensure Obsidian's mobile side drawers start collapsed on mount
     this.collapseObsidianDrawers(true);
@@ -244,6 +238,7 @@ export class AppleNotesShell {
     const isEditorEditableTarget = (el: EventTarget | null): boolean => {
       if (!(el instanceof HTMLElement)) return false;
       if (!el.closest(".workspace-split.mod-root")) return false;
+      if (this.shellLeftEl?.contains(el)) return false;
       return (
         el.isContentEditable ||
         el.classList.contains("cm-content") ||
@@ -394,39 +389,6 @@ export class AppleNotesShell {
       passive: true,
     });
 
-    // Block Obsidian's built-in mobile drawer gestures (left-edge hold/swipe for left
-    // sidebar and swipe-left for right sidebar) from bubbling up to Obsidian's workspace
-    // drawer recognizer while Apple Notes Mode is active on mobile.
-    this.blockDrawerTouchHandler = (e: TouchEvent) => {
-      if (!this.compactMode) return;
-      if (document.body.hasClass("an-obsidian-drawer-open")) {
-        const ws = this.app.workspace as unknown as {
-          leftSplit?: { collapsed?: boolean };
-        };
-        if (ws.leftSplit?.collapsed) {
-          document.body.removeClass("an-obsidian-drawer-open");
-        } else {
-          return;
-        }
-      }
-      if (document.querySelector(".menu, .modal-container")) return;
-      e.stopPropagation();
-    };
-    for (const target of [this.shellLeftEl, rootSplitEl]) {
-      target.addEventListener("touchstart", this.blockDrawerTouchHandler, {
-        passive: true,
-      });
-      target.addEventListener("touchmove", this.blockDrawerTouchHandler, {
-        passive: true,
-      });
-      target.addEventListener("touchend", this.blockDrawerTouchHandler, {
-        passive: true,
-      });
-      target.addEventListener("touchcancel", this.blockDrawerTouchHandler, {
-        passive: true,
-      });
-    }
-
     this.unsubscribeIndex = this.index.onChange(() => this.refreshAll());
     this.refreshAll();
 
@@ -504,19 +466,8 @@ export class AppleNotesShell {
         workspaceEl.removeEventListener("touchend", this.touchEndHandler, true);
       }
     }
-    if (this.blockDrawerTouchHandler) {
-      for (const target of [this.shellLeftEl, this.rootSplitRef]) {
-        if (!target) continue;
-        target.removeEventListener("touchstart", this.blockDrawerTouchHandler);
-        target.removeEventListener("touchmove", this.blockDrawerTouchHandler);
-        target.removeEventListener("touchend", this.blockDrawerTouchHandler);
-        target.removeEventListener("touchcancel", this.blockDrawerTouchHandler);
-      }
-    }
     this.touchStartHandler = null;
     this.touchEndHandler = null;
-    this.blockDrawerTouchHandler = null;
-    this.rootSplitRef = null;
 
     this.editorChrome?.destroy();
     this.editorChrome = null;
@@ -544,6 +495,11 @@ export class AppleNotesShell {
     const prev = this.compactMode;
     const next = this.computeCompactMode();
     this.compactMode = next;
+    if (this.shellLeftEl && (prev !== next || !this.shellLeftEl.isConnected)) {
+      // Obsidian's mobile pull action only recognizes touches inside the root split.
+      const parent = document.querySelector(next ? ".workspace-split.mod-root" : ".workspace");
+      parent?.prepend(this.shellLeftEl);
+    }
     document.body.classList.toggle("an-compact-mode", next);
     if (next) {
       document.body.dataset.anMobileView = this.compactView;
@@ -664,13 +620,12 @@ export class AppleNotesShell {
       this.setCompactView("notes");
       window.setTimeout(() => this.notesPane?.focusMobileSearch(), 40);
     } else {
-      this.editorChrome?.openSearch();
+      this.notesPane?.openDesktopSearch();
     }
   }
 
   private handleSearchChange(query: string): void {
     this.notesPane?.setSearchQuery(query);
-    this.editorChrome?.setSearchValue(query);
   }
 
   private handleSearchFromFolders(query: string): void {
@@ -697,8 +652,7 @@ export class AppleNotesShell {
   }
 
   private clearSearch(): void {
-    this.notesPane?.setSearchQuery("");
-    this.editorChrome?.clearAndCloseSearch();
+    this.notesPane?.clearAndCloseSearch();
   }
 
   toggleSidebar(): void {

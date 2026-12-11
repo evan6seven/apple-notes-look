@@ -11,7 +11,6 @@ export interface EditorChromeCallbacks {
   onDeleteNote: (file: TFile) => void;
   onDuplicateNote: (file: TFile) => void;
   onMoveNotePrompt: (file: TFile) => void;
-  onSearchChange: (query: string) => void;
   onToggleSidebar: () => void;
   onUpdateSettings: (partial: Partial<AppleNotesSettings>) => void;
   onOpenObsidianDrawer: () => void;
@@ -28,9 +27,6 @@ export class EditorChrome {
 
   private centerPillEl: HTMLElement;
   private mobileEditorPillEl: HTMLElement;
-  private searchWrapEl: HTMLElement;
-  private searchInputEl: HTMLInputElement;
-  private searchExpanded = false;
 
   constructor(
     app: App,
@@ -47,7 +43,9 @@ export class EditorChrome {
     this.toolbarEl.className = "an-editor-toolbar";
 
     // The compact editor header returns to the notes list.
-    const leftGroup = this.toolbarEl.createDiv({ cls: "an-toolbar-group" });
+    const leftGroup = this.toolbarEl.createDiv({
+      cls: "an-toolbar-group an-toolbar-left",
+    });
 
     const backBtn = leftGroup.createEl("button", {
       cls: "an-glass-circle an-icon-back an-mobile-back-btn",
@@ -63,15 +61,15 @@ export class EditorChrome {
     setSvgIcon(composeBtn, ICONS.compose);
     composeBtn.addEventListener("click", () => this.callbacks.onCreateNote());
 
-    this.centerPillEl = this.createEditorPill(this.toolbarEl);
+    this.centerPillEl = this.createEditorPill(this.toolbarEl, true);
 
-    // Right: More (...) + Search (desktop) | More (...) + Done (mobile)
+    // Right: Clear on desktop for Windows window controls | More (...) + Done (mobile)
     const rightGroup = this.toolbarEl.createDiv({
       cls: "an-toolbar-group an-toolbar-right",
     });
 
     const moreBtn = rightGroup.createEl("button", {
-      cls: "an-glass-circle an-icon-more",
+      cls: "an-glass-circle an-icon-more an-mobile-only-btn",
       attr: { "aria-label": "Note Actions", title: "Note Actions" },
     });
     setSvgIcon(moreBtn, ICONS.more);
@@ -90,51 +88,15 @@ export class EditorChrome {
       document.body.removeClass("an-mobile-keyboard-open");
     });
 
-    this.searchWrapEl = rightGroup.createDiv({
-      cls: "an-search-pill-wrap an-desktop-only-wrap",
-    });
-
-    const searchBtn = this.searchWrapEl.createEl("button", {
-      cls: "an-glass-circle an-search-trigger an-icon-search",
-      attr: { "aria-label": "Search Notes", title: "Search Notes" },
-    });
-    setSvgIcon(searchBtn, ICONS.search);
-    searchBtn.addEventListener("click", () => this.openSearch());
-
-    const searchField = this.searchWrapEl.createDiv({
-      cls: "an-search-input-pill",
-    });
-    const inlineIcon = searchField.createSpan({ cls: "an-search-inline-icon" });
-    setSvgIcon(inlineIcon, ICONS.search);
-
-    this.searchInputEl = searchField.createEl("input", {
-      type: "text",
-      cls: "an-search-input",
-      attr: { placeholder: "Search" },
-    });
-    this.searchInputEl.addEventListener("input", () => {
-      this.callbacks.onSearchChange(this.searchInputEl.value);
-    });
-    this.searchInputEl.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        this.clearAndCloseSearch();
-      }
-    });
-
-    const closeSearchBtn = searchField.createEl("button", {
-      cls: "an-search-close-btn",
-      attr: { "aria-label": "Clear Search", title: "Clear Search" },
-    });
-    setSvgIcon(closeSearchBtn, ICONS.close);
-    closeSearchBtn.addEventListener("click", () => this.clearAndCloseSearch());
-
     // Mobile editor actions and Compose share the bottom bar.
     this.mobileBottomBarEl = document.createElement("div");
     this.mobileBottomBarEl.className =
       "an-mobile-bottom-bar an-mobile-editor-bottom";
 
-    this.mobileEditorPillEl = this.createEditorPill(this.mobileBottomBarEl);
+    this.mobileEditorPillEl = this.createEditorPill(
+      this.mobileBottomBarEl,
+      false
+    );
     this.mobileEditorPillEl.addClass("an-mobile-editor-pill");
 
     const mComposeBtn = this.mobileBottomBarEl.createEl("button", {
@@ -145,7 +107,10 @@ export class EditorChrome {
     mComposeBtn.addEventListener("click", () => this.callbacks.onCreateNote());
   }
 
-  private createEditorPill(parent: HTMLElement): HTMLElement {
+  private createEditorPill(
+    parent: HTMLElement,
+    includeMore: boolean
+  ): HTMLElement {
     const pill = parent.createDiv({ cls: "an-glass-pill" });
     const historyBtn = pill.createEl("button", {
       cls: "an-pill-btn an-icon-back",
@@ -174,6 +139,15 @@ export class EditorChrome {
     });
     setSvgIcon(attachBtn, ICONS.paperclip);
     attachBtn.addEventListener("click", () => this.triggerFileAttach());
+
+    if (includeMore) {
+      const moreBtn = pill.createEl("button", {
+        cls: "an-pill-btn an-icon-more",
+        attr: { "aria-label": "Note Actions", title: "Note Actions" },
+      });
+      setSvgIcon(moreBtn, ICONS.more);
+      moreBtn.addEventListener("click", (e) => this.openNoteMenu(e));
+    }
 
     return pill;
   }
@@ -205,34 +179,6 @@ export class EditorChrome {
       // Ignore user-cancelled share sheets
       if (err instanceof Error && err.name === "AbortError") return;
       new Notice("Could not share note");
-    }
-  }
-
-  openSearch(): void {
-    this.searchExpanded = true;
-    this.searchWrapEl.addClass("is-expanded");
-    window.setTimeout(() => {
-      this.searchInputEl.focus();
-      this.searchInputEl.select();
-    }, 10);
-  }
-
-  clearAndCloseSearch(): void {
-    this.searchInputEl.value = "";
-    this.callbacks.onSearchChange("");
-    this.searchExpanded = false;
-    this.searchWrapEl.removeClass("is-expanded");
-  }
-
-  setSearchValue(query: string): void {
-    this.searchInputEl.value = query;
-    if (
-      !query &&
-      this.searchExpanded &&
-      document.activeElement !== this.searchInputEl
-    ) {
-      this.searchExpanded = false;
-      this.searchWrapEl.removeClass("is-expanded");
     }
   }
 
