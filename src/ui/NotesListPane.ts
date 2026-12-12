@@ -227,6 +227,7 @@ export class NotesListPane {
 
   focusMobileSearch(): void {
     this.mobileSearchInputEl.focus();
+    this.mobileSearchInputEl.select();
   }
 
   openDesktopSearch(): void {

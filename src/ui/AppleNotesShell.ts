@@ -1,3 +1,4 @@
+import { around } from "monkey-around";
 import {
   App,
   MarkdownView,
@@ -52,6 +53,7 @@ export class AppleNotesShell {
   private mounted = false;
   private unsubscribeIndex: (() => void) | null = null;
   private removeScrollHistoryHook: (() => void) | null = null;
+  private removeGlobalSearchHook: (() => void) | null = null;
 
   private compactMode = false;
   private compactView: CompactView = "notes";
@@ -146,6 +148,7 @@ export class AppleNotesShell {
 
     this.mounted = true;
     this.removeScrollHistoryHook = installScrollHistory(rootSplitEl);
+    this.removeGlobalSearchHook = this.installGlobalSearchHook();
     this.basePopover = new BasePopoverController(rootSplitEl);
     document.body.addClass("apple-notes-mode");
     document.body.classList.toggle("an-mobile-platform", Platform.isMobile);
@@ -442,6 +445,8 @@ export class AppleNotesShell {
     this.basePopover = null;
     this.removeScrollHistoryHook?.();
     this.removeScrollHistoryHook = null;
+    this.removeGlobalSearchHook?.();
+    this.removeGlobalSearchHook = null;
 
     if (this.unsubscribeIndex) {
       this.unsubscribeIndex();
@@ -645,14 +650,82 @@ export class AppleNotesShell {
     }
   }
 
-  focusSearch(): void {
+  focusSearch(initialQuery?: string | null): void {
     if (!this.mounted) return;
+    const trimmed = initialQuery?.trim();
+    if (trimmed) {
+      this.handleSearchChange(trimmed);
+    }
     if (this.compactMode) {
       this.setCompactView("notes");
       window.setTimeout(() => this.notesPane?.focusMobileSearch(), 40);
     } else {
       this.notesPane?.openDesktopSearch();
     }
+  }
+
+  private installGlobalSearchHook(): (() => void) | null {
+    interface ObsidianCommands {
+      executeCommand: (
+        command: { id?: string } | null | undefined,
+        evt?: Event
+      ) => boolean;
+    }
+    const commands = (this.app as App & { commands?: Partial<ObsidianCommands> })
+      .commands;
+    if (!commands || typeof commands.executeCommand !== "function") {
+      return null;
+    }
+
+    const shell = this;
+    return around(commands as ObsidianCommands, {
+      executeCommand(next) {
+        return function (
+          this: unknown,
+          command: { id?: string } | null | undefined,
+          evt?: Event
+        ) {
+          if (shell.mounted && command?.id === "global-search:open") {
+            shell.focusSearch(shell.getSelectedSearchQuery());
+            return true;
+          }
+          return next.call(this, command, evt);
+        };
+      },
+    });
+  }
+
+  private getSelectedSearchQuery(): string | null {
+    const activeEl = document.activeElement;
+    if (activeEl instanceof HTMLElement && this.shellLeftEl?.contains(activeEl)) {
+      return null;
+    }
+
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (view && view.getMode() === "source") {
+      const editorSelection = view.editor
+        .getSelection()
+        .replace(/\s+/g, " ")
+        .trim();
+      if (editorSelection) return editorSelection;
+    }
+
+    const domSelection = window.getSelection();
+    if (domSelection && !domSelection.isCollapsed) {
+      const anchor = domSelection.anchorNode;
+      const anchorEl =
+        anchor instanceof HTMLElement ? anchor : anchor?.parentElement ?? null;
+      if (
+        anchorEl &&
+        anchorEl.closest(".workspace-split.mod-root") &&
+        !anchorEl.closest(".an-editor-toolbar, .document-search-container")
+      ) {
+        const text = domSelection.toString().replace(/\s+/g, " ").trim();
+        if (text) return text;
+      }
+    }
+
+    return null;
   }
 
   private handleSearchChange(query: string): void {

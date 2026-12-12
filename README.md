@@ -37,7 +37,8 @@ A plugin for [Obsidian](https://obsidian.md) (desktop & mobile) that transforms 
 - `Toggle Folders Sidebar`
 - `New Note in Current Folder`
 - `Pin / Unpin Active Note`
-- `Search Notes`
+
+Obsidian's **Search: Search in all files** shortcut (`⌘⇧F` / `Ctrl+Shift+F`, or your custom hotkey) automatically focuses Apple Notes search while Apple Notes mode is active.
 
 ## Development
 

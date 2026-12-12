@@ -94,16 +94,6 @@ export default class AppleNotesPlugin extends Plugin {
     });
 
     this.addCommand({
-      id: "focus-apple-notes-search",
-      name: "Search Notes",
-      checkCallback: (checking) => {
-        if (!this.settings.enabled) return false;
-        if (!checking) this.shell.focusSearch();
-        return true;
-      },
-    });
-
-    this.addCommand({
       id: "navigate-back",
       name: "Navigate Back (Mobile / Compact)",
       checkCallback: (checking) => {
