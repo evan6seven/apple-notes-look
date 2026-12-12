@@ -1,4 +1,13 @@
-import { App, Editor, MarkdownView, Menu, Notice, TFile } from "obsidian";
+import {
+  App,
+  Editor,
+  EditorChange,
+  EditorPosition,
+  MarkdownView,
+  Menu,
+  Notice,
+  TFile,
+} from "obsidian";
 import { NoteIndex } from "../index/NoteIndex";
 import { AppleNotesSettings } from "../types";
 import { formatEditorDateHeader } from "../utils/dates";
@@ -256,19 +265,81 @@ export class EditorChrome {
   private toggleChecklist(): void {
     const editor = this.getActiveEditor();
     if (!editor) return;
+
+    const anchor = editor.getCursor("anchor");
+    const head = editor.getCursor("head");
     const from = editor.getCursor("from");
     const to = editor.getCursor("to");
+
+    const changes: EditorChange[] = [];
+    const chMappers = new Map<number, (ch: number) => number>();
+
     for (let lineNum = from.line; lineNum <= to.line; lineNum++) {
       const line = editor.getLine(lineNum);
-      if (/^\s*-\s+\[[ xX]\]\s*/.test(line)) {
-        editor.setLine(lineNum, line.replace(/^(\s*)-\s+\[[ xX]\]\s*/, "$1"));
-      } else if (/^\s*[-*+]\s+/.test(line)) {
-        editor.setLine(lineNum, line.replace(/^(\s*)[-*+]\s+/, "$1- [ ] "));
-      } else {
-        editor.setLine(lineNum, `- [ ] ${line}`);
+      const checklistMatch = line.match(/^(\s*)[-*+]\s+\[[ xX]\]\s*/);
+      if (checklistMatch) {
+        const indentLen = checklistMatch[1].length;
+        const oldPrefixLen = checklistMatch[0].length;
+        changes.push({
+          from: { line: lineNum, ch: indentLen },
+          to: { line: lineNum, ch: oldPrefixLen },
+          text: "",
+        });
+        const delta = indentLen - oldPrefixLen;
+        chMappers.set(lineNum, (ch) => {
+          if (ch < indentLen) return ch;
+          if (ch <= oldPrefixLen) return indentLen;
+          return ch + delta;
+        });
+        continue;
       }
+
+      const bulletMatch = line.match(/^(\s*)[-*+]\s+/);
+      if (bulletMatch) {
+        const indentLen = bulletMatch[1].length;
+        const oldPrefixLen = bulletMatch[0].length;
+        const replacement = "- [ ] ";
+        const newPrefixLen = indentLen + replacement.length;
+        changes.push({
+          from: { line: lineNum, ch: indentLen },
+          to: { line: lineNum, ch: oldPrefixLen },
+          text: replacement,
+        });
+        const delta = newPrefixLen - oldPrefixLen;
+        chMappers.set(lineNum, (ch) =>
+          ch <= oldPrefixLen ? newPrefixLen : ch + delta
+        );
+        continue;
+      }
+
+      const indentLen = line.match(/^(\s*)/)?.[1].length ?? 0;
+      const insertion = "- [ ] ";
+      const newPrefixLen = indentLen + insertion.length;
+      changes.push({
+        from: { line: lineNum, ch: indentLen },
+        to: { line: lineNum, ch: indentLen },
+        text: insertion,
+      });
+      chMappers.set(lineNum, (ch) =>
+        ch <= indentLen ? newPrefixLen : ch + insertion.length
+      );
     }
+
+    const mapPos = (pos: EditorPosition): EditorPosition => {
+      const mapper = chMappers.get(pos.line);
+      return mapper ? { line: pos.line, ch: mapper(pos.ch) } : pos;
+    };
+
+    const nextAnchor = mapPos(anchor);
+    const nextHead = mapPos(head);
+
     editor.focus();
+    editor.transaction({ changes });
+    if (nextAnchor.line === nextHead.line && nextAnchor.ch === nextHead.ch) {
+      editor.setCursor(nextHead);
+    } else {
+      editor.setSelection(nextAnchor, nextHead);
+    }
   }
 
   private insertTable(): void {
