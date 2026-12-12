@@ -16,6 +16,7 @@ import {
   FOLDER_ROOT_ID,
 } from "../types";
 import { BasePopoverController } from "./BasePopover";
+import { installDocumentSearchIcons } from "./documentSearchIcons";
 import { installScrollHistory } from "./scrollHistory";
 import {
   applyEditorSearchHighlight,
@@ -53,6 +54,7 @@ export class AppleNotesShell {
   private mounted = false;
   private unsubscribeIndex: (() => void) | null = null;
   private removeScrollHistoryHook: (() => void) | null = null;
+  private removeDocumentSearchIcons: (() => void) | null = null;
   private removeGlobalSearchHook: (() => void) | null = null;
 
   private compactMode = false;
@@ -148,6 +150,7 @@ export class AppleNotesShell {
 
     this.mounted = true;
     this.removeScrollHistoryHook = installScrollHistory(rootSplitEl);
+    this.removeDocumentSearchIcons = installDocumentSearchIcons(rootSplitEl);
     this.removeGlobalSearchHook = this.installGlobalSearchHook();
     this.basePopover = new BasePopoverController(rootSplitEl);
     document.body.addClass("apple-notes-mode");
@@ -445,6 +448,8 @@ export class AppleNotesShell {
     this.basePopover = null;
     this.removeScrollHistoryHook?.();
     this.removeScrollHistoryHook = null;
+    this.removeDocumentSearchIcons?.();
+    this.removeDocumentSearchIcons = null;
     this.removeGlobalSearchHook?.();
     this.removeGlobalSearchHook = null;
 

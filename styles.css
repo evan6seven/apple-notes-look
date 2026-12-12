@@ -1106,6 +1106,7 @@ body.apple-notes-mode.an-compact-mode.is-hidden-frameless:not(.is-fullscreen):no
   flex: 1 1 auto;
   min-width: 0;
   border: none !important;
+  border-radius: 0 !important;
   outline: none !important;
   box-shadow: none !important;
   background: transparent !important;
@@ -1351,27 +1352,276 @@ body.apple-notes-mode .workspace-split.mod-root .markdown-reading-view {
   position: relative;
 }
 
-/* Position Obsidian's in-note Find & Replace bar below the floating editor toolbar */
+/* Floating Tahoe Liquid Glass In-Note Find & Replace Bar */
 body.apple-notes-mode .workspace-split.mod-root .document-search-container {
   position: absolute !important;
-  top: 54px !important;
+  top: 56px !important;
   bottom: auto !important;
-  left: 0 !important;
-  right: 0 !important;
+  left: 18px !important;
+  right: 18px !important;
   width: auto !important;
-  max-width: none !important;
-  margin: 0 !important;
-  padding: 8px 18px !important;
+  max-width: 540px !important;
+  margin: 0 auto !important;
+  padding: 3px 7px 3px 12px !important;
+  gap: 6px !important;
   box-sizing: border-box !important;
   z-index: 26 !important;
-  background: var(--an-bg-editor) !important;
-  border-top: 1px solid var(--an-border-hairline);
-  border-bottom: 1px solid var(--an-border-hairline);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  border-radius: 999px !important;
+  corner-shape: round !important;
+  border: 1px solid var(--an-glass-border) !important;
+  background: var(--an-glass-bg-hover) !important;
+  backdrop-filter: blur(22px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+  box-shadow: var(--an-glass-shadow), 0 0 0 0.5px var(--an-glass-outer-ring) !important;
+  font-family: var(--an-font-ui) !important;
 }
 
-body.theme-dark.apple-notes-mode .workspace-split.mod-root .document-search-container {
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+body.apple-notes-mode .workspace-split.mod-root .document-search-container.mod-replace-mode {
+  border-radius: 18px !important;
+  padding: 7px 8px 7px 9px !important;
+  gap: 6px !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .document-search,
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .document-replace {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .search-input-container.document-search-input {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: auto !important;
+  height: 30px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 999px !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .search-input-container.document-search-input::before {
+  display: none !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container.mod-replace-mode .search-input-container.document-search-input {
+  background: rgba(128, 128, 134, 0.1) !important;
+  padding: 0 10px !important;
+}
+
+body.theme-dark.apple-notes-mode .workspace-split.mod-root .document-search-container.mod-replace-mode .search-input-container.document-search-input {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container:not(.mod-replace-mode):has(.mod-no-match) {
+  background: color-mix(in srgb, var(--an-glass-bg-hover) 88%, #ff3b30 12%) !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container.mod-replace-mode .search-input-container.document-search-input.mod-no-match,
+body.apple-notes-mode .workspace-split.mod-root .document-search-container.mod-replace-mode .search-input-container.document-search-input:has(input.mod-no-match) {
+  background: rgba(255, 59, 48, 0.14) !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .an-doc-search-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: var(--an-text-muted);
+  pointer-events: none;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .an-doc-search-icon svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .document-search-input input {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: auto !important;
+  height: 30px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  font-family: var(--an-font-ui) !important;
+  font-size: 14px !important;
+  line-height: 22px !important;
+  caret-color: var(--an-accent) !important;
+  color: var(--an-text-primary) !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .document-search-input input::placeholder {
+  color: transparent !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container input.document-replace-input::placeholder {
+  color: var(--an-text-muted);
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container input.document-replace-input {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: auto !important;
+  height: 30px !important;
+  padding: 0 11px !important;
+  margin: 0 !important;
+  border-radius: 999px !important;
+  corner-shape: round !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: rgba(128, 128, 134, 0.1) !important;
+  font-family: var(--an-font-ui) !important;
+  font-size: 14px !important;
+  line-height: 22px !important;
+  caret-color: var(--an-accent) !important;
+  color: var(--an-text-primary) !important;
+}
+
+body.theme-dark.apple-notes-mode .workspace-split.mod-root .document-search-container input.document-replace-input {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .document-search-count {
+  position: static !important;
+  top: auto !important;
+  inset-inline-end: auto !important;
+  transform: none !important;
+  flex: 0 0 auto !important;
+  padding: 0 2px !important;
+  font-family: var(--an-font-ui) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  font-variant-numeric: tabular-nums;
+  color: var(--an-text-muted) !important;
+  white-space: nowrap;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .document-search-count:empty {
+  display: none !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .document-search-buttons,
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .document-replace-buttons {
+  display: flex !important;
+  align-items: center !important;
+  flex: 0 0 auto !important;
+  gap: 2px !important;
+  margin: 0 !important;
+  padding: 0 0 0 6px !important;
+  border-left: 1px solid var(--an-border-hairline);
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container button.document-search-button {
+  appearance: none;
+  border: none !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 999px !important;
+  corner-shape: round !important;
+  color: var(--an-glass-icon) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  cursor: pointer;
+  transition: background 110ms ease, transform 90ms ease, color 110ms ease;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container button.document-search-button:hover {
+  background: rgba(128, 128, 134, 0.14) !important;
+  background-color: rgba(128, 128, 134, 0.14) !important;
+  color: var(--an-text-primary) !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container button.document-search-button:active {
+  transform: scale(0.93);
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .document-search-close-button {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  padding: 0 !important;
+  margin: 0 0 0 2px !important;
+  border-radius: 50% !important;
+  corner-shape: round !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--an-text-muted) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  cursor: pointer;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .document-search-close-button:hover {
+  background: rgba(128, 128, 134, 0.18) !important;
+  color: var(--an-text-primary) !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .an-doc-search-orig-icon {
+  display: none !important;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .an-doc-search-sf-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .an-doc-search-sf-icon svg {
+  display: block;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .an-doc-search-sf-icon.an-icon-prev svg,
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .an-doc-search-sf-icon.an-icon-next svg {
+  width: 11.5px;
+  height: auto;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .an-doc-search-sf-icon.an-icon-find-all svg {
+  height: 14px;
+  width: auto;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .an-doc-search-sf-icon.an-icon-replace svg {
+  height: 13.5px;
+  width: auto;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .an-doc-search-sf-icon.an-icon-replace-all svg {
+  width: 15px;
+  height: auto;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .document-search-container .an-doc-search-sf-icon.an-icon-close svg {
+  width: 9.5px;
+  height: 9.5px;
 }
 
 body.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6 .cm-scroller,
@@ -1385,18 +1635,17 @@ body.apple-notes-mode .workspace-split.mod-root .markdown-reading-view .markdown
   color: var(--an-editor-text) !important;
 }
 
+body.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6.is-searching .cm-scroller,
+body.apple-notes-mode .workspace-split.mod-root .markdown-reading-view.is-searching .markdown-preview-view,
 body.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6:has(.document-search-container:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .cm-scroller,
-body.apple-notes-mode .workspace-split.mod-root .markdown-reading-view:has(.document-search-container:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .markdown-preview-view,
-body.apple-notes-mode .workspace-split.mod-root .view-content:has(> .document-search-container:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .cm-scroller,
-body.apple-notes-mode .workspace-split.mod-root .view-content:has(> .document-search-container:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .markdown-preview-view {
-  padding-top: 104px !important;
+body.apple-notes-mode .workspace-split.mod-root .markdown-reading-view:has(.document-search-container:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .markdown-preview-view {
+  padding-top: 106px !important;
 }
 
+body.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6.is-replacing .cm-scroller,
 body.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6:has(.document-search-container.mod-replace-mode:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .cm-scroller,
-body.apple-notes-mode .workspace-split.mod-root .markdown-reading-view:has(.document-search-container.mod-replace-mode:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .markdown-preview-view,
-body.apple-notes-mode .workspace-split.mod-root .view-content:has(> .document-search-container.mod-replace-mode:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .cm-scroller,
-body.apple-notes-mode .workspace-split.mod-root .view-content:has(> .document-search-container.mod-replace-mode:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .markdown-preview-view {
-  padding-top: 142px !important;
+body.apple-notes-mode .workspace-split.mod-root .markdown-reading-view:has(.document-search-container.mod-replace-mode:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .markdown-preview-view {
+  padding-top: 146px !important;
 }
 
 /* Obsidian sets inline bottom padding to half the viewport for scrolling past the last line. */
@@ -2435,8 +2684,15 @@ body.theme-dark.apple-notes-mode.an-compact-mode .workspace-split.mod-root {
 }
 
 body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .document-search-container {
-  top: calc(52px + env(safe-area-inset-top, 0px)) !important;
-  padding: 8px 14px !important;
+  top: calc(54px + env(safe-area-inset-top, 0px)) !important;
+  left: 14px !important;
+  right: 14px !important;
+  max-width: none !important;
+  padding: 3px 6px 3px 11px !important;
+}
+
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .document-search-container.mod-replace-mode {
+  padding: 7px 7px 7px 8px !important;
 }
 
 body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-source-view.mod-cm6 .cm-scroller,
@@ -2447,18 +2703,17 @@ body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-readin
   padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-source-view.mod-cm6.is-searching .cm-scroller,
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-reading-view.is-searching .markdown-preview-view,
 body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-source-view.mod-cm6:has(.document-search-container:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .cm-scroller,
-body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-reading-view:has(.document-search-container:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .markdown-preview-view,
-body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .view-content:has(> .document-search-container:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .cm-scroller,
-body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .view-content:has(> .document-search-container:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .markdown-preview-view {
-  padding-top: calc(102px + env(safe-area-inset-top, 0px)) !important;
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-reading-view:has(.document-search-container:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .markdown-preview-view {
+  padding-top: calc(104px + env(safe-area-inset-top, 0px)) !important;
 }
 
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-source-view.mod-cm6.is-replacing .cm-scroller,
 body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-source-view.mod-cm6:has(.document-search-container.mod-replace-mode:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .cm-scroller,
-body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-reading-view:has(.document-search-container.mod-replace-mode:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .markdown-preview-view,
-body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .view-content:has(> .document-search-container.mod-replace-mode:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .cm-scroller,
-body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .view-content:has(> .document-search-container.mod-replace-mode:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .markdown-preview-view {
-  padding-top: calc(140px + env(safe-area-inset-top, 0px)) !important;
+body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-reading-view:has(.document-search-container.mod-replace-mode:not([hidden]):not(.is-hidden):not([style*="display: none"]):not([style*="display:none"])) .markdown-preview-view {
+  padding-top: calc(144px + env(safe-area-inset-top, 0px)) !important;
 }
 
 body.apple-notes-mode.an-compact-mode .workspace-split.mod-root .an-editor-date-header {
