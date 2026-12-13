@@ -1,9 +1,9 @@
 {
   "id": "apple-notes-look",
   "name": "Apple Notes Look",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.5.0",
-  "description": "Replicates the macOS Apple Notes 3-pane Liquid Glass interface with folders, date-grouped note previews, thumbnails, and frontmatter pinning.",
+  "description": "Adds an Apple Notes-inspired three-pane layout with folders, date-grouped note previews, thumbnails, and pinned notes.",
   "author": "Evan Frenkel",
   "authorUrl": "https://github.com/evan6seven",
   "isDesktopOnly": false

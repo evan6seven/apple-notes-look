@@ -1,12 +1,13 @@
 {
   "name": "apple-notes-look",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Apple Notes Look Obsidian plugin",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-    "deploy": "npm run build && node scripts/deploy.mjs"
+    "deploy": "npm run build && node scripts/deploy.mjs",
+    "build:private": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production --private-icons"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

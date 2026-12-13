@@ -2842,3 +2842,20 @@ body.apple-notes-mode.an-compact-mode .an-mobile-editor-pill button.an-icon-atta
   max-height: 21px;
   height: 20px;
 }
+
+/* Applies only to the public build's solid navigation glyphs. */
+body.apple-notes-mode button.an-icon-more svg.an-public-nav-icon {
+  width: 22px;
+  height: 22px;
+  max-width: 22px;
+  max-height: 22px;
+  transform: none;
+}
+
+body.apple-notes-mode button.an-icon-back svg.an-public-nav-icon {
+  width: 20px;
+  height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+  transform: none;
+}

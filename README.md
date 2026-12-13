@@ -1,6 +1,8 @@
 # Apple Notes Look
 
-A plugin for [Obsidian](https://obsidian.md) (desktop & mobile) that transforms your workspace into a macOS / iOS Apple Notes interface while preserving Obsidian's native Markdown editing, LiveSync compatibility, and Obsidian Bases support.
+A plugin for [Obsidian](https://obsidian.md) (desktop & mobile) that gives your workspace a three-pane layout inspired by Apple Notes while preserving Obsidian's native Markdown editing, LiveSync compatibility, and Obsidian Bases support.
+
+This is an independent community plugin. It is not affiliated with or endorsed by Apple or Obsidian.
 
 ## Features
 
@@ -47,7 +49,11 @@ npm install
 npm run build
 ```
 
-To deploy directly into a local test vault during development, create a `.env.local` file (gitignored):
+`npm run build` is the community build. It uses Obsidian’s bundled icons and generates the root `main.js` for releases.
+
+For local testing with a compatible icon module supplied separately, run `npm run build:private`. By default it looks for `~/.config/apple-notes-look/icons.ts`; override the path with `APPLE_NOTES_LOOK_PRIVATE_ICONS`. The module and its assets are not distributed with this repository. Copy the bundle from `.local-build/private/` only into your own test vault, not into a public release. Both builds use the same plugin ID and settings; install only one per vault.
+
+To deploy the community build directly into a local test vault during development, create a `.env.local` file (gitignored):
 
 ```bash
 OBSIDIAN_VAULT_PATH=~/Obsidian/MyVault
@@ -62,3 +68,5 @@ npm run deploy
 ## License
 
 [MIT](LICENSE)
+
+The Back and More icons in the community build are from [Heroicons](https://github.com/tailwindlabs/heroicons) (MIT). The copyright and license are included in the JavaScript bundle.

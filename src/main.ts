@@ -1,14 +1,12 @@
 import { Compartment } from "@codemirror/state";
 import { drawSelection, EditorView } from "@codemirror/view";
-import { addIcon, MarkdownView, Notice, Platform, Plugin } from "obsidian";
+import { MarkdownView, Notice, Platform, Plugin } from "obsidian";
 import { isSupportedNoteFile, NoteIndex } from "./index/NoteIndex";
 import { AppleNotesSettingTab } from "./settings";
 import { AppleNotesSettings, DEFAULT_SETTINGS } from "./types";
 import { AppleNotesShell } from "./ui/AppleNotesShell";
 import { searchHighlightExtension } from "./ui/searchHighlight";
-import { ICONS } from "./utils/icons";
-
-const RIBBON_ICON_ID = "apple-notes-look-icon";
+import { registerRibbonIcon } from "./utils/icons";
 
 export default class AppleNotesPlugin extends Plugin {
   settings: AppleNotesSettings = { ...DEFAULT_SETTINGS };
@@ -18,8 +16,6 @@ export default class AppleNotesPlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings();
-
-    addIcon(RIBBON_ICON_ID, ICONS.appleNotesRibbon);
 
     // Enable CodeMirror drawSelection on desktop in Apple Notes mode so we can
     // render Apple Notes' thicker rounded-cap yellow cursor without interfering
@@ -45,7 +41,7 @@ export default class AppleNotesPlugin extends Plugin {
     });
 
     // Ribbon toggle button
-    this.addRibbonIcon(RIBBON_ICON_ID, "Toggle Apple Notes Mode", () => {
+    this.addRibbonIcon(registerRibbonIcon(), "Toggle Apple Notes Mode", () => {
       void this.setAppleNotesMode(!this.settings.enabled);
     });
 
