@@ -51,7 +51,9 @@ npm run build
 
 `npm run build` is the community build. It uses Obsidian’s bundled icons and generates the root `main.js` for releases.
 
-For local testing with a compatible icon module supplied separately, run `npm run build:private`. By default it looks for `~/.config/apple-notes-look/icons.ts`; override the path with `APPLE_NOTES_LOOK_PRIVATE_ICONS`. The module and its assets are not distributed with this repository. Copy the bundle from `.local-build/private/` only into your own test vault, not into a public release. Both builds use the same plugin ID and settings; install only one per vault.
+For local testing with a compatible icon module stored in a separate private GitHub repository, set `OBSIDIAN_VAULT_PATH` and `APPLE_NOTES_LOOK_PRIVATE_ICONS_REPO` (for example `owner/repo` or `owner/repo:path/to/icons.ts`, authenticated locally via `gh` CLI or `GH_TOKEN`) in your environment or `.env.local` and run `npm run build:private`. It fetches the module directly from GitHub without a local checkout and builds straight into `<OBSIDIAN_VAULT_PATH>/.obsidian/plugins/apple-notes-look/`. (You can still pass a local file path via `APPLE_NOTES_LOOK_PRIVATE_ICONS` as a fallback.) The private icon module and its assets are not distributed with this repository and must not be included in a public release. Both builds use the same plugin ID and settings; install only one per vault.
+
+> Note for future Community Plugins store installs: once published, we may add `data-an-icon` CSS hooks so custom icons can optionally be loaded via a vault-synced CSS snippet (`mask-image`) without needing a local private build.
 
 To deploy the community build directly into a local test vault during development, create a `.env.local` file (gitignored):
 

@@ -27,9 +27,14 @@ const publicNavigationIcons: Readonly<Record<string, string>> = {
   "chevron-left": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 20\" class=\"an-public-nav-icon\" fill=\"currentColor\" aria-hidden=\"true\" data-slot=\"icon\">\n  <path fill-rule=\"evenodd\" d=\"M11.78 5.22a.75.75 0 0 1 0 1.06L8.06 10l3.72 3.72a.75.75 0 1 1-1.06 1.06l-4.25-4.25a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0Z\" clip-rule=\"evenodd\"/>\n</svg>"
 };
 
-export function getPublicNavigationIcon(iconId: string): SVGSVGElement | null {
+export function getPublicNavigationIcon(
+  iconId: string,
+  targetDoc: Document = activeDocument
+): SVGSVGElement | null {
   const source = publicNavigationIcons[iconId];
   if (typeof source !== "string") return null;
   const svg = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
-  return svg.localName === "svg" ? document.importNode(svg, true) as unknown as SVGSVGElement : null;
+  return svg.localName === "svg"
+    ? (targetDoc.importNode(svg, true) as unknown as SVGSVGElement)
+    : null;
 }

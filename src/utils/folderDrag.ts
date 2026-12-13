@@ -1,5 +1,6 @@
 import { FOLDER_ALL_ID, FOLDER_ROOT_ID } from "../types";
 import { ICONS, setSvgIcon } from "./icons";
+import { isDomNode } from "./dom";
 
 export function getParentPath(folderPath: string): string {
   const idx = folderPath.lastIndexOf("/");
@@ -79,7 +80,7 @@ export function attachFolderMouseDrag(
     row.draggable = true;
     let compactTouch = false;
     row.addEventListener("pointerdown", e => {
-      compactTouch = e.pointerType === "touch" && document.body.hasClass("an-compact-mode");
+      compactTouch = e.pointerType === "touch" && row.ownerDocument.body.hasClass("an-compact-mode");
     });
     row.addEventListener("dragstart", e => {
       if (compactTouch || !e.dataTransfer) {
@@ -109,7 +110,8 @@ export function attachFolderMouseDrag(
     }
   });
   row.addEventListener("dragleave", e => {
-    if (!(e.relatedTarget instanceof Node) || !row.contains(e.relatedTarget)) {
+    const related = e.relatedTarget;
+    if (!isDomNode(related) || !row.contains(related)) {
       showFolderDrop(row, null);
     }
   });
@@ -202,7 +204,9 @@ export function attachMobileFolderTouchDrag(
 
   const positionGhost = (x: number, y: number) => {
     if (!ghostEl) return;
-    ghostEl.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(-50%, -65%) scale(1.03)`;
+    ghostEl.setCssStyles({
+      transform: `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(-50%, -65%) scale(1.03)`,
+    });
   };
 
   const updateHitTarget = (x: number, y: number) => {
@@ -233,7 +237,8 @@ export function attachMobileFolderTouchDrag(
     isDragging = true;
     suppressClick = true;
     row.addClass("is-dragging");
-    document.body.addClass("an-folder-touch-dragging");
+    const doc = row.ownerDocument;
+    doc.body.addClass("an-folder-touch-dragging");
 
     if (typeof navigator.vibrate === "function") {
       try {
@@ -243,15 +248,13 @@ export function attachMobileFolderTouchDrag(
       }
     }
 
-    ghostEl = document.createElement("div");
-    ghostEl.className = "an-folder-drag-ghost";
+    ghostEl = doc.body.createDiv({ cls: "an-folder-drag-ghost" });
     const iconWrap = ghostEl.createSpan({ cls: "an-folder-drag-ghost-icon" });
     setSvgIcon(iconWrap, ICONS.folder);
     ghostEl.createSpan({
       cls: "an-folder-drag-ghost-name",
       text: folderName,
     });
-    document.body.appendChild(ghostEl);
     positionGhost(lastX, lastY);
     updateHitTarget(lastX, lastY);
 
@@ -264,7 +267,7 @@ export function attachMobileFolderTouchDrag(
     stopAutoScroll();
     isDragging = false;
     row.removeClass("is-dragging");
-    document.body.removeClass("an-folder-touch-dragging");
+    row.ownerDocument.body.removeClass("an-folder-touch-dragging");
     if (ghostEl) {
       ghostEl.remove();
       ghostEl = null;

@@ -21,11 +21,7 @@ export default class AppleNotesPlugin extends Plugin {
     // render Apple Notes' thicker rounded-cap yellow cursor without interfering
     // with iOS/Android native touch selection handles.
     this.registerEditorExtension(
-      this.cursorCompartment.of(
-        !Platform.isMobile && this.settings.enabled
-          ? drawSelection({ cursorBlinkRate: 1050 })
-          : []
-      )
+      this.cursorCompartment.of(this.getCursorExtension(this.settings.enabled))
     );
     this.registerEditorExtension(searchHighlightExtension);
 
@@ -209,11 +205,17 @@ export default class AppleNotesPlugin extends Plugin {
     }
   }
 
+  private getCursorExtension(enabled: boolean) {
+    return !Platform.isMobile && enabled
+      ? [
+          drawSelection({ cursorBlinkRate: 1050 }),
+          EditorView.editorAttributes.of({ class: "an-draw-selection" }),
+        ]
+      : [];
+  }
+
   private reconfigureEditorCursor(enabled: boolean): void {
-    const ext =
-      !Platform.isMobile && enabled
-        ? drawSelection({ cursorBlinkRate: 1050 })
-        : [];
+    const ext = this.getCursorExtension(enabled);
     this.app.workspace.iterateAllLeaves((leaf) => {
       if (leaf.view instanceof MarkdownView) {
         const cm = (leaf.view.editor as unknown as { cm?: EditorView })?.cm;
@@ -242,8 +244,11 @@ export default class AppleNotesPlugin extends Plugin {
 
   private async loadSettings(): Promise<void> {
     // Older installs saved hideAllProperties even when it was just the default.
-    const { hideAllProperties: _legacy, ...saved } = (await this.loadData()) ?? {};
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
+    const raw: unknown = await this.loadData();
+    const saved: Partial<AppleNotesSettings> & { hideAllProperties?: unknown } =
+      raw && typeof raw === "object" ? raw : {};
+    const { hideAllProperties: _legacy, ...rest } = saved;
+    this.settings = { ...DEFAULT_SETTINGS, ...rest };
   }
 
   private async saveSettings(): Promise<void> {

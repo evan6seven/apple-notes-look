@@ -15,6 +15,7 @@ import {
   canNestFolder,
 } from "../utils/folderDrag";
 import { ICONS, setSvgIcon } from "../utils/icons";
+import { isHtmlElement } from "../utils/dom";
 import { TextPromptModal } from "./PromptModal";
 
 export interface FoldersPaneCallbacks {
@@ -51,8 +52,7 @@ export class FoldersPane {
     this.getSettings = getSettings;
     this.callbacks = callbacks;
 
-    this.el = document.createElement("div");
-    this.el.className = "an-folders-pane";
+    this.el = createDiv({ cls: "an-folders-pane" });
 
     const headerEl = this.el.createDiv({ cls: "an-folders-header" });
 
@@ -178,7 +178,7 @@ export class FoldersPane {
     });
     setSvgIcon(sectionChevron, ICONS.chevronDown);
     sectionHeader.addEventListener("click", () => {
-      if (!document.body.classList.contains("an-compact-mode")) return;
+      if (!this.el.ownerDocument.body.classList.contains("an-compact-mode")) return;
       this.accountCollapsed = !this.accountCollapsed;
       this.render();
     });
@@ -253,8 +253,8 @@ export class FoldersPane {
     });
 
     if (!isCompact && node.depth > 0) {
-      row.style.setProperty("--an-folder-depth", String(node.depth));
-      row.style.paddingLeft = `${10 + node.depth * 16}px`;
+      row.setCssProps({ "--an-folder-depth": String(node.depth) });
+      row.setCssStyles({ paddingLeft: `${10 + node.depth * 16}px` });
     }
 
     // Disclosure chevron (desktop 3-pane tree only)
@@ -307,9 +307,9 @@ export class FoldersPane {
         scrollContainer: this.scrollEl,
         isCompactMode: () => this.callbacks.isCompactMode(),
         resolveDropTarget: (clientX, clientY) => {
-          const els = document.elementsFromPoint(clientX, clientY);
+          const els = this.el.ownerDocument.elementsFromPoint(clientX, clientY);
           for (const el of els) {
-            if (!(el instanceof HTMLElement)) continue;
+            if (!isHtmlElement(el)) continue;
             const targetRow = el.closest<HTMLElement>(
               ".an-folders-pane .an-folder-row[data-folder-id]"
             );
@@ -426,18 +426,22 @@ export class FoldersPane {
       title: parentPath ? `New Subfolder in ${parent!.name}` : "New Folder",
       placeholder: "Folder name",
       confirmLabel: "Create",
-      onSubmit: async (name) => {
-        const sanitized = name.replace(/[\\/]/g, "-").trim();
-        if (!sanitized) return;
-        const fullPath = parentPath ? `${parentPath}/${sanitized}` : sanitized;
-        try {
-          await this.app.vault.createFolder(fullPath);
-          this.callbacks.onSelectFolder(fullPath);
-        } catch (err) {
-          new Notice(`Could not create folder: ${String(err)}`);
-        }
+      onSubmit: (name) => {
+        void this.createFolder(parentPath, name);
       },
     }).open();
+  }
+
+  private async createFolder(parentPath: string, name: string): Promise<void> {
+    const sanitized = name.replace(/[\\/]/g, "-").trim();
+    if (!sanitized) return;
+    const fullPath = parentPath ? `${parentPath}/${sanitized}` : sanitized;
+    try {
+      await this.app.vault.createFolder(fullPath);
+      this.callbacks.onSelectFolder(fullPath);
+    } catch (err) {
+      new Notice(`Could not create folder: ${String(err)}`);
+    }
   }
 
   private promptRenameFolder(folder: TFolder): void {
@@ -445,23 +449,27 @@ export class FoldersPane {
       title: "Rename Folder",
       initialValue: folder.name,
       confirmLabel: "Rename",
-      onSubmit: async (newName) => {
-        const sanitized = newName.replace(/[\\/]/g, "-").trim();
-        if (!sanitized || sanitized === folder.name) return;
-        const parentPath =
-          folder.parent && !folder.parent.isRoot() ? folder.parent.path : "";
-        const newPath = parentPath ? `${parentPath}/${sanitized}` : sanitized;
-        try {
-          const wasSelected =
-            this.getSettings().selectedFolderId === folder.path;
-          await this.app.fileManager.renameFile(folder, newPath);
-          if (wasSelected) {
-            this.callbacks.onSelectFolder(newPath);
-          }
-        } catch (err) {
-          new Notice(`Could not rename folder: ${String(err)}`);
-        }
+      onSubmit: (newName) => {
+        void this.renameFolder(folder, newName);
       },
     }).open();
+  }
+
+  private async renameFolder(folder: TFolder, newName: string): Promise<void> {
+    const sanitized = newName.replace(/[\\/]/g, "-").trim();
+    if (!sanitized || sanitized === folder.name) return;
+    const parentPath =
+      folder.parent && !folder.parent.isRoot() ? folder.parent.path : "";
+    const newPath = parentPath ? `${parentPath}/${sanitized}` : sanitized;
+    try {
+      const wasSelected =
+        this.getSettings().selectedFolderId === folder.path;
+      await this.app.fileManager.renameFile(folder, newPath);
+      if (wasSelected) {
+        this.callbacks.onSelectFolder(newPath);
+      }
+    } catch (err) {
+      new Notice(`Could not rename folder: ${String(err)}`);
+    }
   }
 }

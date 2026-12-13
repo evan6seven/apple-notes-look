@@ -12,6 +12,7 @@ import { NoteIndex } from "../index/NoteIndex";
 import { AppleNotesSettings } from "../types";
 import { formatEditorDateHeader } from "../utils/dates";
 import { ICONS, setSvgIcon } from "../utils/icons";
+import { isHtmlElement } from "../utils/dom";
 
 export interface EditorChromeCallbacks {
   onCreateNote: () => void;
@@ -48,8 +49,7 @@ export class EditorChrome {
     this.getSettings = getSettings;
     this.callbacks = callbacks;
 
-    this.toolbarEl = document.createElement("div");
-    this.toolbarEl.className = "an-editor-toolbar";
+    this.toolbarEl = createDiv({ cls: "an-editor-toolbar" });
 
     // The compact editor header returns to the notes list.
     const leftGroup = this.toolbarEl.createDiv({
@@ -91,16 +91,17 @@ export class EditorChrome {
     });
     setSvgIcon(mobileDoneBtn, ICONS.checkmark);
     mobileDoneBtn.addEventListener("click", () => {
-      if (document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
+      const doc = this.toolbarEl.ownerDocument;
+      if (isHtmlElement(doc.activeElement)) {
+        doc.activeElement.blur();
       }
-      document.body.removeClass("an-mobile-keyboard-open");
+      doc.body.removeClass("an-mobile-keyboard-open");
     });
 
     // Mobile editor actions and Compose share the bottom bar.
-    this.mobileBottomBarEl = document.createElement("div");
-    this.mobileBottomBarEl.className =
-      "an-mobile-bottom-bar an-mobile-editor-bottom";
+    this.mobileBottomBarEl = createDiv({
+      cls: "an-mobile-bottom-bar an-mobile-editor-bottom",
+    });
 
     this.mobileEditorPillEl = this.createEditorPill(
       this.mobileBottomBarEl,
@@ -227,8 +228,7 @@ export class EditorChrome {
         ":scope > .an-editor-date-header"
       );
       if (!header) {
-        header = document.createElement("div");
-        header.className = "an-editor-date-header";
+        header = createDiv({ cls: "an-editor-date-header" });
         header.addEventListener("click", () => {
           const cur = this.getSettings().dateHeaderType;
           this.callbacks.onUpdateSettings({
@@ -243,7 +243,7 @@ export class EditorChrome {
   }
 
   removeAllDateHeaders(): void {
-    document
+    this.app.workspace.containerEl.ownerDocument
       .querySelectorAll(".an-editor-date-header")
       .forEach((el) => el.remove());
   }
@@ -360,44 +360,50 @@ export class EditorChrome {
       return;
     }
 
-    const input = document.createElement("input");
-    input.type = "file";
+    const input = createEl("input", { type: "file" });
     input.multiple = true;
-    input.addEventListener("change", async () => {
-      const files = Array.from(input.files ?? []);
-      if (files.length === 0 || !view.file) return;
-
-      const attFolder = this.index.getAttachmentFolderPath();
-      if (attFolder && !this.app.vault.getAbstractFileByPath(attFolder)) {
-        try {
-          await this.app.vault.createFolder(attFolder);
-        } catch {
-          // ignore if already exists
-        }
-      }
-
-      const embeds: string[] = [];
-      for (const file of files) {
-        const buffer = await file.arrayBuffer();
-        let targetPath = attFolder ? `${attFolder}/${file.name}` : file.name;
-        let counter = 1;
-        while (this.app.vault.getAbstractFileByPath(targetPath)) {
-          const dot = file.name.lastIndexOf(".");
-          const base = dot >= 0 ? file.name.slice(0, dot) : file.name;
-          const ext = dot >= 0 ? file.name.slice(dot) : "";
-          const candidate = `${base} ${counter}${ext}`;
-          targetPath = attFolder ? `${attFolder}/${candidate}` : candidate;
-          counter++;
-        }
-        const created = await this.app.vault.createBinary(targetPath, buffer);
-        embeds.push(`![[${created.name}]]`);
-      }
-
-      const editor = view.editor;
-      editor.replaceSelection(`\n${embeds.join("\n")}\n`);
-      editor.focus();
+    input.addEventListener("change", () => {
+      void this.handleFileAttach(input, view);
     });
     input.click();
+  }
+
+  private async handleFileAttach(
+    input: HTMLInputElement,
+    view: MarkdownView
+  ): Promise<void> {
+    const files = Array.from(input.files ?? []);
+    if (files.length === 0 || !view.file) return;
+
+    const attFolder = this.index.getAttachmentFolderPath();
+    if (attFolder && !this.app.vault.getAbstractFileByPath(attFolder)) {
+      try {
+        await this.app.vault.createFolder(attFolder);
+      } catch {
+        // ignore if already exists
+      }
+    }
+
+    const embeds: string[] = [];
+    for (const file of files) {
+      const buffer = await file.arrayBuffer();
+      let targetPath = attFolder ? `${attFolder}/${file.name}` : file.name;
+      let counter = 1;
+      while (this.app.vault.getAbstractFileByPath(targetPath)) {
+        const dot = file.name.lastIndexOf(".");
+        const base = dot >= 0 ? file.name.slice(0, dot) : file.name;
+        const ext = dot >= 0 ? file.name.slice(dot) : "";
+        const candidate = `${base} ${counter}${ext}`;
+        targetPath = attFolder ? `${attFolder}/${candidate}` : candidate;
+        counter++;
+      }
+      const created = await this.app.vault.createBinary(targetPath, buffer);
+      embeds.push(`![[${created.name}]]`);
+    }
+
+    const editor = view.editor;
+    editor.replaceSelection(`\n${embeds.join("\n")}\n`);
+    editor.focus();
   }
 
   private executeCommand(id: string): void {
@@ -450,7 +456,7 @@ export class EditorChrome {
           .onClick(() => this.callbacks.onDuplicateNote(file))
       );
 
-      if (document.body.classList.contains("an-compact-mode")) {
+      if (this.toolbarEl.ownerDocument.body.classList.contains("an-compact-mode")) {
         menu.addItem((item) =>
           item
             .setTitle("Share Note")
@@ -498,7 +504,7 @@ export class EditorChrome {
 
     menu.addSeparator();
 
-    if (document.body.classList.contains("an-compact-mode")) {
+    if (this.toolbarEl.ownerDocument.body.classList.contains("an-compact-mode")) {
       menu.addItem((item) =>
         item
           .setTitle("Open Obsidian Sidebar")

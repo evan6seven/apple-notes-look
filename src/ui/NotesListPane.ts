@@ -16,6 +16,7 @@ import {
   canNestFolder,
 } from "../utils/folderDrag";
 import { ICONS, setSvgIcon } from "../utils/icons";
+import { isHtmlElement } from "../utils/dom";
 import {
   buildMatchSnippet,
   parseSearchTerms,
@@ -81,8 +82,7 @@ export class NotesListPane {
     this.getSettings = getSettings;
     this.callbacks = callbacks;
 
-    this.el = document.createElement("div");
-    this.el.className = "an-notes-pane";
+    this.el = createDiv({ cls: "an-notes-pane" });
 
     // Header
     this.headerEl = this.el.createDiv({ cls: "an-notes-header" });
@@ -277,9 +277,25 @@ export class NotesListPane {
         card.scrollIntoView({ block: "nearest" });
       }
     });
+    this.syncBeforeSelectedCards();
     if (!found && path) {
       this.render();
     }
+  }
+
+  private syncBeforeSelectedCards(): void {
+    const cards = this.scrollEl.querySelectorAll<HTMLElement>(".an-note-card");
+    cards.forEach((card) => {
+      const next = card.nextElementSibling;
+      card.classList.toggle(
+        "an-before-selected",
+        Boolean(
+          next &&
+            next.classList.contains("an-note-card") &&
+            next.classList.contains("is-selected")
+        )
+      );
+    });
   }
 
   setSearchQuery(query: string): void {
@@ -293,7 +309,7 @@ export class NotesListPane {
     if (
       !query &&
       this.desktopSearchExpanded &&
-      document.activeElement !== this.desktopSearchInputEl
+      this.el.ownerDocument.activeElement !== this.desktopSearchInputEl
     ) {
       this.desktopSearchExpanded = false;
       this.headerEl.removeClass("is-search-open");
@@ -329,7 +345,7 @@ export class NotesListPane {
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const isVisible =
-      !isCompact || document.body.dataset.anMobileView === "notes";
+      !isCompact || this.el.ownerDocument.body.dataset.anMobileView === "notes";
     const containerRectBefore = this.scrollEl.getBoundingClientRect();
     const canAnimate =
       !reducedMotion &&
@@ -472,9 +488,9 @@ export class NotesListPane {
           scrollContainer: this.scrollEl,
           isCompactMode: () => this.callbacks.isCompactMode(),
           resolveDropTarget: (clientX, clientY) => {
-            const els = document.elementsFromPoint(clientX, clientY);
+            const els = this.el.ownerDocument.elementsFromPoint(clientX, clientY);
             for (const el of els) {
-              if (!(el instanceof HTMLElement)) continue;
+              if (!isHtmlElement(el)) continue;
               const targetRow = el.closest<HTMLElement>(
                 ".an-notes-pane .an-mobile-subfolder-row[data-folder-id]"
               );
@@ -507,7 +523,8 @@ export class NotesListPane {
           text: this.searchQuery.trim() ? "No Matching Notes" : "No Notes",
         });
       }
-      this.scrollEl.scrollTop = scrollTop;
+      this.syncBeforeSelectedCards();
+    this.scrollEl.scrollTop = scrollTop;
       return;
     }
 
@@ -568,7 +585,8 @@ export class NotesListPane {
         }
       }
 
-      this.scrollEl.scrollTop = scrollTop;
+      this.syncBeforeSelectedCards();
+    this.scrollEl.scrollTop = scrollTop;
       if (canAnimate) {
         this.animateListReorder(prevCardRects, prevSectionTops, prevIndexByPath);
       }
@@ -644,6 +662,7 @@ export class NotesListPane {
       }
     }
 
+    this.syncBeforeSelectedCards();
     this.scrollEl.scrollTop = scrollTop;
     if (canAnimate) {
       this.animateListReorder(prevCardRects, prevSectionTops, prevIndexByPath);
@@ -796,7 +815,7 @@ export class NotesListPane {
           ((prevIdx !== undefined && nextIdx !== undefined && nextIdx < prevIdx) ||
             path === this.activeFilePath);
 
-        const isDark = document.body.hasClass("theme-dark");
+        const isDark = this.el.ownerDocument.body.hasClass("theme-dark");
         const liftShadow = isDark
           ? "0 6px 18px rgba(0, 0, 0, 0.42)"
           : "0 4px 14px rgba(0, 0, 0, 0.11)";
@@ -947,11 +966,12 @@ export class NotesListPane {
 
     const setSurfaceOffset = (px: number, animate: boolean) => {
       swipeOffset = px;
-      surfaceEl.style.transition = animate
-        ? "transform 240ms cubic-bezier(0.32, 0.72, 0, 1)"
-        : "none";
-      surfaceEl.style.transform =
-        px === 0 ? "" : `translate3d(${px}px, 0, 0)`;
+      surfaceEl.setCssStyles({
+        transition: animate
+          ? "transform 240ms cubic-bezier(0.32, 0.72, 0, 1)"
+          : "none",
+        transform: px === 0 ? "" : `translate3d(${px}px, 0, 0)`,
+      });
     };
 
     const closeSwipe = (animate = true) => {
@@ -969,12 +989,12 @@ export class NotesListPane {
           resetTimer = null;
           if (!isSwipeOpen && swipeOffset === 0) {
             card.removeClass("is-swiping");
-            surfaceEl.style.transition = "";
+            surfaceEl.setCssStyles({ transition: "" });
           }
         }, 250);
       } else {
         card.removeClass("is-swiping");
-        surfaceEl.style.transition = "";
+        surfaceEl.setCssStyles({ transition: "" });
       }
     };
 
@@ -991,12 +1011,11 @@ export class NotesListPane {
       card.addClass("is-swiping");
       card.addClass("is-full-swipe");
       card.addClass("is-deleting");
-      card.style.height = `${cardHeight}px`;
+      card.setCssProps({ "--an-card-collapse-height": `${cardHeight}px` });
       setSurfaceOffset(-card.getBoundingClientRect().width, true);
 
       window.setTimeout(() => {
-        card.style.height = "0px";
-        card.style.opacity = "0";
+        card.addClass("is-collapsing");
       }, 150);
 
       window.setTimeout(() => {

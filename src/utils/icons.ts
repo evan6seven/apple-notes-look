@@ -39,7 +39,10 @@ const FALLBACKS: Readonly<Record<string, string>> = {
 
 export function setSvgIcon(el: HTMLElement, iconId: string): void {
   const fallback = FALLBACKS[iconId];
-  const svg = getPublicNavigationIcon(iconId) ?? getIcon(iconId) ?? (fallback ? getIcon(fallback) : null);
+  const svg =
+    getPublicNavigationIcon(iconId, el.ownerDocument) ??
+    getIcon(iconId) ??
+    (fallback ? getIcon(fallback) : null);
   if (svg) el.replaceChildren(svg);
 }
 

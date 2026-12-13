@@ -129,7 +129,7 @@ export class NoteIndex {
       return this.getSettings().pinnedNonMarkdownPaths.includes(file.path);
     }
     const cache = this.app.metadataCache.getFileCache(file);
-    const pinned = cache?.frontmatter?.pinned;
+    const pinned: unknown = cache?.frontmatter?.pinned;
     return pinned === true || pinned === "true";
   }
 
@@ -612,16 +612,19 @@ export class NoteIndex {
     }
 
     let nextPinned = false;
-    await this.app.fileManager.processFrontMatter(file, (fm) => {
-      const currentlyPinned = fm.pinned === true || fm.pinned === "true";
-      if (currentlyPinned) {
-        delete fm.pinned;
-        nextPinned = false;
-      } else {
-        fm.pinned = true;
-        nextPinned = true;
+    await this.app.fileManager.processFrontMatter(
+      file,
+      (fm: Record<string, unknown>) => {
+        const currentlyPinned = fm.pinned === true || fm.pinned === "true";
+        if (currentlyPinned) {
+          delete fm.pinned;
+          nextPinned = false;
+        } else {
+          fm.pinned = true;
+          nextPinned = true;
+        }
       }
-    });
+    );
 
     const existing = this.notes.get(file.path);
     if (existing) {

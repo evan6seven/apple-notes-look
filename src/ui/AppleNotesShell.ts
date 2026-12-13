@@ -1,4 +1,5 @@
 import { around } from "monkey-around";
+import { isHtmlElement } from "../utils/dom";
 import {
   App,
   MarkdownView,
@@ -89,6 +90,10 @@ export class AppleNotesShell {
     return this.compactMode;
   }
 
+  private get doc(): Document {
+    return this.app.workspace.containerEl.ownerDocument;
+  }
+
   private computeCompactMode(): boolean {
     return Platform.isPhone || window.innerWidth <= COMPACT_BREAKPOINT_PX;
   }
@@ -96,9 +101,9 @@ export class AppleNotesShell {
   setCompactView(view: CompactView): void {
     this.compactView = view;
     if (this.mounted) {
-      document.body.dataset.anMobileView = view;
+      this.doc.body.dataset.anMobileView = view;
       if (view !== "editor") {
-        document.body.removeClass("an-mobile-keyboard-open");
+        this.doc.body.removeClass("an-mobile-keyboard-open");
       }
     }
   }
@@ -107,8 +112,9 @@ export class AppleNotesShell {
     if (!this.compactMode) return;
     if (this.compactView === "editor") {
       // Blur active input/editor cleanly when returning to the notes list
-      if (document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
+      const activeEl = this.doc.activeElement;
+      if (isHtmlElement(activeEl)) {
+        activeEl.blur();
       }
       this.setCompactView("notes");
     } else if (this.compactView === "notes") {
@@ -127,7 +133,7 @@ export class AppleNotesShell {
   }
 
   openObsidianLeftDrawer(): void {
-    document.body.addClass("an-obsidian-drawer-open");
+    this.doc.body.addClass("an-obsidian-drawer-open");
     const ws = this.app.workspace as unknown as {
       leftSplit?: { expand?: () => void };
     };
@@ -142,8 +148,9 @@ export class AppleNotesShell {
       return;
     }
 
-    const workspaceEl = document.querySelector<HTMLElement>(".workspace");
-    const rootSplitEl = document.querySelector<HTMLElement>(
+    const doc = this.doc;
+    const workspaceEl = doc.querySelector<HTMLElement>(".workspace");
+    const rootSplitEl = doc.querySelector<HTMLElement>(
       ".workspace-split.mod-root"
     );
     if (!workspaceEl || !rootSplitEl) return;
@@ -153,14 +160,13 @@ export class AppleNotesShell {
     this.removeDocumentSearchIcons = installDocumentSearchIcons(rootSplitEl);
     this.removeGlobalSearchHook = this.installGlobalSearchHook();
     this.basePopover = new BasePopoverController(rootSplitEl);
-    document.body.addClass("apple-notes-mode");
-    document.body.classList.toggle("an-mobile-platform", Platform.isMobile);
+    doc.body.addClass("apple-notes-mode");
+    doc.body.classList.toggle("an-mobile-platform", Platform.isMobile);
     this.compactMode = this.computeCompactMode();
     this.compactView = "notes";
     this.applySettingsClasses();
 
-    this.shellLeftEl = document.createElement("div");
-    this.shellLeftEl.className = "an-shell-left";
+    this.shellLeftEl = createDiv({ cls: "an-shell-left" });
     this.syncCompactMode();
 
     // Column 1: Folders
@@ -257,7 +263,7 @@ export class AppleNotesShell {
     // Track editor focus in compact/mobile mode so the floating editor bottom
     // bar hides cleanly when the soft keyboard & Obsidian mobile toolbar appear.
     const isEditorEditableTarget = (el: EventTarget | null): boolean => {
-      if (!(el instanceof HTMLElement)) return false;
+      if (!isHtmlElement(el)) return false;
       if (!el.closest(".workspace-split.mod-root")) return false;
       if (this.shellLeftEl?.contains(el)) return false;
       return (
@@ -276,7 +282,7 @@ export class AppleNotesShell {
         this.focusOutTimer = null;
       }
       if (isEditorEditableTarget(e.target)) {
-        document.body.addClass("an-mobile-keyboard-open");
+        doc.body.addClass("an-mobile-keyboard-open");
       }
     };
 
@@ -287,14 +293,14 @@ export class AppleNotesShell {
       }
       this.focusOutTimer = window.setTimeout(() => {
         this.focusOutTimer = null;
-        if (!isEditorEditableTarget(document.activeElement)) {
-          document.body.removeClass("an-mobile-keyboard-open");
+        if (!isEditorEditableTarget(doc.activeElement)) {
+          doc.body.removeClass("an-mobile-keyboard-open");
         }
       }, 90);
     };
 
-    document.addEventListener("focusin", this.focusInHandler, true);
-    document.addEventListener("focusout", this.focusOutHandler, true);
+    doc.addEventListener("focusin", this.focusInHandler, true);
+    doc.addEventListener("focusout", this.focusOutHandler, true);
 
     if (window.visualViewport) {
       this.maxViewportHeight = Math.max(
@@ -310,9 +316,9 @@ export class AppleNotesShell {
         const keyboardLikelyClosed = this.maxViewportHeight - h < 100;
         if (
           keyboardLikelyClosed &&
-          !isEditorEditableTarget(document.activeElement)
+          !isEditorEditableTarget(doc.activeElement)
         ) {
-          document.body.removeClass("an-mobile-keyboard-open");
+          doc.body.removeClass("an-mobile-keyboard-open");
         }
       };
       window.visualViewport.addEventListener(
@@ -340,12 +346,11 @@ export class AppleNotesShell {
       this.swipeStartY = null;
       if (!this.compactMode || e.touches.length !== 1) return;
       if (this.compactView === "folders") return;
-      if (document.body.hasClass("an-obsidian-drawer-open")) return;
-      if (document.body.hasClass("an-folder-touch-dragging")) return;
-      if (document.querySelector(".menu, .modal-container")) return;
+      if (doc.body.hasClass("an-obsidian-drawer-open")) return;
+      if (doc.body.hasClass("an-folder-touch-dragging")) return;
+      if (doc.querySelector(".menu, .modal-container")) return;
       if (
-        document.body.hasClass("an-folder-touch-dragging") ||
-        document.querySelector(
+        doc.querySelector(
           ".an-note-card.is-swipe-open, .an-note-card.is-swiping"
         )
       ) {
@@ -385,8 +390,8 @@ export class AppleNotesShell {
       this.swipeStartY = null;
 
       if (
-        document.body.hasClass("an-folder-touch-dragging") ||
-        document.querySelector(
+        doc.body.hasClass("an-folder-touch-dragging") ||
+        doc.querySelector(
           ".an-note-card.is-swipe-open, .an-note-card.is-swiping"
         )
       ) {
@@ -417,7 +422,7 @@ export class AppleNotesShell {
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         if (this.mounted) {
-          document.body.addClass("an-transitions-ready");
+          doc.body.addClass("an-transitions-ready");
         }
       });
     });
@@ -467,12 +472,13 @@ export class AppleNotesShell {
       window.clearTimeout(this.focusOutTimer);
       this.focusOutTimer = null;
     }
+    const doc = this.doc;
     if (this.focusInHandler) {
-      document.removeEventListener("focusin", this.focusInHandler, true);
+      doc.removeEventListener("focusin", this.focusInHandler, true);
       this.focusInHandler = null;
     }
     if (this.focusOutHandler) {
-      document.removeEventListener("focusout", this.focusOutHandler, true);
+      doc.removeEventListener("focusout", this.focusOutHandler, true);
       this.focusOutHandler = null;
     }
     if (this.viewportResizeHandler && window.visualViewport) {
@@ -483,7 +489,7 @@ export class AppleNotesShell {
       this.viewportResizeHandler = null;
     }
 
-    const workspaceEl = document.querySelector<HTMLElement>(".workspace");
+    const workspaceEl = doc.querySelector<HTMLElement>(".workspace");
     if (workspaceEl) {
       if (this.touchStartHandler) {
         workspaceEl.removeEventListener(
@@ -507,34 +513,35 @@ export class AppleNotesShell {
     this.foldersPane = null;
     this.notesPane = null;
 
-    document.body.removeClass("apple-notes-mode");
-    document.body.removeClass("an-mobile-platform");
-    document.body.removeClass("an-compact-mode");
-    document.body.removeClass("an-transitions-ready");
-    document.body.removeClass("an-mobile-keyboard-open");
-    document.body.removeClass("an-obsidian-drawer-open");
-    document.body.removeClass("an-folder-touch-dragging");
-    document.body.removeClass("an-sidebar-collapsed");
-    document.body.removeClass("an-hide-all-properties");
-    document.body.removeClass("an-show-ribbon");
-    delete document.body.dataset.anMobileView;
+    doc.body.removeClass("apple-notes-mode");
+    doc.body.removeClass("an-mobile-platform");
+    doc.body.removeClass("an-compact-mode");
+    doc.body.removeClass("an-transitions-ready");
+    doc.body.removeClass("an-mobile-keyboard-open");
+    doc.body.removeClass("an-obsidian-drawer-open");
+    doc.body.removeClass("an-folder-touch-dragging");
+    doc.body.removeClass("an-sidebar-collapsed");
+    doc.body.removeClass("an-hide-all-properties");
+    doc.body.removeClass("an-show-ribbon");
+    delete doc.body.dataset.anMobileView;
   }
 
   private syncCompactMode(): void {
     if (!this.mounted) return;
+    const doc = this.doc;
     const prev = this.compactMode;
     const next = this.computeCompactMode();
     this.compactMode = next;
     if (this.shellLeftEl && (prev !== next || !this.shellLeftEl.isConnected)) {
       // Obsidian's mobile pull action only recognizes touches inside the root split.
-      const parent = document.querySelector(next ? ".workspace-split.mod-root" : ".workspace");
+      const parent = doc.querySelector(next ? ".workspace-split.mod-root" : ".workspace");
       parent?.prepend(this.shellLeftEl);
     }
-    document.body.classList.toggle("an-compact-mode", next);
+    doc.body.classList.toggle("an-compact-mode", next);
     if (next) {
-      document.body.dataset.anMobileView = this.compactView;
+      doc.body.dataset.anMobileView = this.compactView;
     } else {
-      delete document.body.dataset.anMobileView;
+      delete doc.body.dataset.anMobileView;
       this.applyPaneWidths();
     }
     if (prev !== next) {
@@ -545,22 +552,23 @@ export class AppleNotesShell {
 
   applySettingsClasses(): void {
     if (!this.mounted) return;
+    const doc = this.doc;
     const s = this.callbacks.getSettings();
-    document.body.classList.toggle("an-sidebar-collapsed", s.sidebarCollapsed);
-    document.body.classList.toggle("an-hide-all-properties", !s.showProperties);
-    document.body.classList.toggle("an-show-ribbon", s.showRibbonInAppleNotesMode);
+    doc.body.classList.toggle("an-sidebar-collapsed", s.sidebarCollapsed);
+    doc.body.classList.toggle("an-hide-all-properties", !s.showProperties);
+    doc.body.classList.toggle("an-show-ribbon", s.showRibbonInAppleNotesMode);
   }
 
   applyPaneWidths(): void {
     if (!this.foldersPane || !this.notesPane) return;
     if (this.compactMode) {
-      this.foldersPane.el.style.width = "";
-      this.notesPane.el.style.width = "";
+      this.foldersPane.el.setCssStyles({ width: "" });
+      this.notesPane.el.setCssStyles({ width: "" });
       return;
     }
     const s = this.callbacks.getSettings();
-    this.foldersPane.el.style.width = `${s.foldersPaneWidth}px`;
-    this.notesPane.el.style.width = `${s.notesPaneWidth}px`;
+    this.foldersPane.el.setCssStyles({ width: `${s.foldersPaneWidth}px` });
+    this.notesPane.el.setCssStyles({ width: `${s.notesPaneWidth}px` });
   }
 
   refreshAll(): void {
@@ -623,9 +631,9 @@ export class AppleNotesShell {
       const ws = this.app.workspace as unknown as {
         leftSplit?: { collapsed?: boolean; collapse?: () => void };
       };
-      if (document.body.hasClass("an-obsidian-drawer-open")) {
+      if (this.doc.body.hasClass("an-obsidian-drawer-open")) {
         if (ws.leftSplit?.collapsed) {
-          document.body.removeClass("an-obsidian-drawer-open");
+          this.doc.body.removeClass("an-obsidian-drawer-open");
         }
         this.collapseObsidianDrawers(false);
       } else {
@@ -682,27 +690,32 @@ export class AppleNotesShell {
       return null;
     }
 
-    const shell = this;
+    const tryIntercept = (commandId?: string): boolean => {
+      if (this.mounted && commandId === "global-search:open") {
+        this.focusSearch(this.getSelectedSearchQuery());
+        return true;
+      }
+      return false;
+    };
     return around(commands as ObsidianCommands, {
-      executeCommand(next) {
+      executeCommand(next: ObsidianCommands["executeCommand"]) {
         return function (
           this: unknown,
           command: { id?: string } | null | undefined,
           evt?: Event
-        ) {
-          if (shell.mounted && command?.id === "global-search:open") {
-            shell.focusSearch(shell.getSelectedSearchQuery());
+        ): boolean {
+          if (tryIntercept(command?.id)) {
             return true;
           }
-          return next.call(this, command, evt);
+          return Boolean(next.call(this, command, evt));
         };
       },
     });
   }
 
   private getSelectedSearchQuery(): string | null {
-    const activeEl = document.activeElement;
-    if (activeEl instanceof HTMLElement && this.shellLeftEl?.contains(activeEl)) {
+    const activeEl = this.doc.activeElement;
+    if (isHtmlElement(activeEl) && this.shellLeftEl?.contains(activeEl)) {
       return null;
     }
 
@@ -718,8 +731,9 @@ export class AppleNotesShell {
     const domSelection = window.getSelection();
     if (domSelection && !domSelection.isCollapsed) {
       const anchor = domSelection.anchorNode;
-      const anchorEl =
-        anchor instanceof HTMLElement ? anchor : anchor?.parentElement ?? null;
+      const anchorEl = isHtmlElement(anchor)
+        ? anchor
+        : anchor?.parentElement ?? null;
       if (
         anchorEl &&
         anchorEl.closest(".workspace-split.mod-root") &&
@@ -850,7 +864,7 @@ export class AppleNotesShell {
         const titleEl = view?.contentEl.querySelector<HTMLElement>(".inline-title");
         if (titleEl) {
           titleEl.focus();
-          const range = document.createRange();
+          const range = titleEl.ownerDocument.createRange();
           range.selectNodeContents(titleEl);
           const sel = window.getSelection();
           sel?.removeAllRanges();
@@ -1166,12 +1180,12 @@ export class AppleNotesShell {
   }
 
   private createSplitter(target: "folders" | "notes"): HTMLElement {
-    const splitter = document.createElement("div");
-    splitter.className = `an-splitter an-splitter-${target}`;
+    const splitter = createDiv({ cls: `an-splitter an-splitter-${target}` });
 
     splitter.addEventListener("mousedown", (e) => {
       if (this.compactMode) return;
       e.preventDefault();
+      const doc = this.doc;
       const startX = e.clientX;
       const settings = this.callbacks.getSettings();
       const startWidth =
@@ -1182,7 +1196,7 @@ export class AppleNotesShell {
       const maxW = target === "folders" ? 380 : 480;
 
       splitter.addClass("is-dragging");
-      document.body.addClass("an-is-resizing");
+      doc.body.addClass("an-is-resizing");
 
       const onMove = (ev: MouseEvent) => {
         const next = Math.max(
@@ -1190,9 +1204,9 @@ export class AppleNotesShell {
           Math.min(maxW, startWidth + (ev.clientX - startX))
         );
         if (target === "folders" && this.foldersPane) {
-          this.foldersPane.el.style.width = `${next}px`;
+          this.foldersPane.el.setCssStyles({ width: `${next}px` });
         } else if (target === "notes" && this.notesPane) {
-          this.notesPane.el.style.width = `${next}px`;
+          this.notesPane.el.setCssStyles({ width: `${next}px` });
         }
       };
 
@@ -1200,7 +1214,7 @@ export class AppleNotesShell {
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", onUp);
         splitter.removeClass("is-dragging");
-        document.body.removeClass("an-is-resizing");
+        doc.body.removeClass("an-is-resizing");
         const finalWidth = Math.round(
           Math.max(minW, Math.min(maxW, startWidth + (ev.clientX - startX)))
         );

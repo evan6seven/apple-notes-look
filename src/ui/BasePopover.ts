@@ -31,7 +31,7 @@ export class BasePopoverController {
     this.keydownHandler = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || !this.activeBaseEl) return;
       // Let open Obsidian dropdown menus or modals handle Escape first
-      if (document.querySelector(".menu, .modal-container")) return;
+      if (this.rootEl.ownerDocument.querySelector(".menu, .modal-container")) return;
       e.preventDefault();
       e.stopPropagation();
       this.close();
@@ -62,11 +62,11 @@ export class BasePopoverController {
       const container = resolveBaseContainer(header);
       if (!container) return;
 
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "clickable-icon an-base-pop-btn";
-      btn.setAttribute("aria-label", "Expand Base");
-      btn.setAttribute("title", "Expand Base");
+      const btn = header.createEl("button", {
+        type: "button",
+        cls: "clickable-icon an-base-pop-btn",
+        attr: { "aria-label": "Expand Base", title: "Expand Base" },
+      });
       setSvgIcon(btn, ICONS.expand);
 
       btn.addEventListener("mousedown", (e) => {
@@ -84,8 +84,6 @@ export class BasePopoverController {
           this.open(target, btn);
         }
       });
-
-      header.appendChild(btn);
     });
   }
 
@@ -100,13 +98,12 @@ export class BasePopoverController {
     this.activeHostLeafEl = hostLeaf;
     this.activeBtnEl = btn;
 
-    const backdrop = document.createElement("div");
-    backdrop.className = "an-base-popover-backdrop";
+    const doc = baseEl.ownerDocument;
+    const backdrop = doc.body.createDiv({ cls: "an-base-popover-backdrop" });
     backdrop.addEventListener("click", () => this.close());
-    document.body.appendChild(backdrop);
     this.backdropEl = backdrop;
 
-    document.body.addClass("an-base-popped-open");
+    doc.body.addClass("an-base-popped-open");
     hostLeaf?.addClass("an-base-popped-host");
     baseEl.addClass("an-base-popped");
 
@@ -137,7 +134,7 @@ export class BasePopoverController {
     this.activeBaseEl = null;
     this.activeHostLeafEl = null;
     this.activeBtnEl = null;
-    document.body.removeClass("an-base-popped-open");
+    this.rootEl.ownerDocument.body.removeClass("an-base-popped-open");
 
     window.requestAnimationFrame(() => {
       window.dispatchEvent(new Event("resize"));

@@ -32,7 +32,7 @@ function restoreBaseViewport(
   let settledFrames = 0;
 
   function schedule() {
-    if (!frame) frame = requestAnimationFrame(restore);
+    if (!frame) frame = window.requestAnimationFrame(restore);
   }
 
   // A Base can mount well after the Markdown view, then resize as its rows arrive.
@@ -62,7 +62,7 @@ function restoreBaseViewport(
   signal.addEventListener("abort", () => {
     mounts.disconnect();
     sizes.disconnect();
-    cancelAnimationFrame(frame);
+    window.cancelAnimationFrame(frame);
   }, { once: true });
   for (const event of ["pointerdown", "wheel", "touchstart", "keydown"]) {
     scroller.ownerDocument.addEventListener(event, stop, { capture: true, passive: true, signal });
@@ -79,8 +79,8 @@ export function installScrollHistory(root: HTMLElement): () => void {
   const pending = new Map<WorkspaceLeaf, AbortController>();
   const uninstall = around(WorkspaceLeaf.prototype, {
     getEphemeralState(next) {
-      return function (this: WorkspaceLeaf) {
-        const state = next.call(this);
+      return function (this: WorkspaceLeaf): unknown {
+        const state: unknown = next.call(this);
         const view = this.view;
         if (!(view instanceof MarkdownView) || !root.contains(view.contentEl)) return state;
         const scroller = noteScroller(view);
@@ -89,9 +89,15 @@ export function installScrollHistory(root: HTMLElement): () => void {
         // Obsidian may still have the previous file's cached line on departure.
         const top = scroller.scrollTop;
         const scroll = top <= 0 ? 0 : view.currentMode.getScroll();
-        const snapshot = Number.isFinite(scroll) ? { ...state, scroll } : state;
+        const baseObj: Record<string, unknown> =
+          state && typeof state === "object"
+            ? (state as Record<string, unknown>)
+            : {};
+        const snapshot: unknown = Number.isFinite(scroll)
+          ? { ...baseObj, scroll }
+          : state;
         const embeds = renderedBases(scroller);
-        if (embeds.length) {
+        if (embeds.length && snapshot && typeof snapshot === "object") {
           basePositions.set(snapshot, {
             file: view.file,
             mode: view.getMode(),
@@ -104,11 +110,14 @@ export function installScrollHistory(root: HTMLElement): () => void {
       };
     },
     setEphemeralState(next) {
-      return function (this: WorkspaceLeaf, state) {
+      return function (this: WorkspaceLeaf, state: unknown) {
         pending.get(this)?.abort();
         pending.delete(this);
         next.call(this, state);
-        const saved = basePositions.get(state);
+        const saved =
+          state && typeof state === "object"
+            ? basePositions.get(state)
+            : undefined;
         const view = this.view;
         if (!saved || !(view instanceof MarkdownView) || view.file !== saved.file ||
             view.getMode() !== saved.mode) return;
