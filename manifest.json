@@ -1,7 +1,7 @@
 {
   "id": "apple-notes-look",
   "name": "Apple Notes Look",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "minAppVersion": "1.6.6",
   "description": "Adds an Apple Notes-inspired three-pane layout with folders, date-grouped note previews, thumbnails, and pinned notes.",
   "author": "Evan Frenkel",
