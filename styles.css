@@ -1634,8 +1634,8 @@ body.apple-notes-mode .workspace-split.mod-root .document-search-container .an-d
   height: 9.5px;
 }
 
-body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6 .cm-scroller,
-body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-reading-view .markdown-preview-view {
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller,
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view > .markdown-preview-view {
   padding-top: 56px;
   padding-bottom: 16px;
   padding-left: 34px;
@@ -1645,16 +1645,16 @@ body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-readi
   color: var(--an-editor-text);
 }
 
-body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6.is-searching .cm-scroller,
-body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-reading-view.is-searching .markdown-preview-view,
-body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6.an-doc-search-open .cm-scroller,
-body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-reading-view.an-doc-search-open .markdown-preview-view {
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6.is-searching > .cm-editor > .cm-scroller,
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view.is-searching > .markdown-preview-view,
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6.an-doc-search-open > .cm-editor > .cm-scroller,
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view.an-doc-search-open > .markdown-preview-view {
   padding-top: 106px;
 }
 
-body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6.is-replacing .cm-scroller,
-body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6.an-doc-search-replace .cm-scroller,
-body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-reading-view.an-doc-search-replace .markdown-preview-view {
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6.is-replacing > .cm-editor > .cm-scroller,
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6.an-doc-search-replace > .cm-editor > .cm-scroller,
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view.an-doc-search-replace > .markdown-preview-view {
   padding-top: 146px;
 }
 
@@ -1682,8 +1682,9 @@ body.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-typ
   color: var(--an-text-secondary);
 }
 
-/* Style Obsidian's Inline Title identically to Apple Notes' Title */
-body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .inline-title {
+/* Style Obsidian's Inline Title identically to Apple Notes' Title (top-level notes only) */
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view > .cm-editor > .cm-scroller > .cm-sizer > .inline-title,
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view > .markdown-preview-view > .markdown-preview-sizer > .mod-header > .inline-title {
   display: block;
   font-family: var(--an-font-display);
   font-size: var(--inline-title-size);
@@ -1694,6 +1695,28 @@ body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .inline-title {
   margin-top: 0;
   margin-bottom: var(--inline-title-margin-bottom);
   padding: 0;
+}
+
+/* Embedded notes: keep a single heading and never show duplicate inline titles or date headers */
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .inline-embed .inline-title,
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-embed .an-editor-date-header,
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .inline-embed > .markdown-embed-title:empty {
+  display: none;
+}
+
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .inline-embed > .markdown-embed-title:not(:empty) {
+  display: block;
+  font-family: var(--an-font-display);
+  font-size: var(--h1-size);
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  color: var(--an-editor-text);
+  margin: 0 0 6px 0;
+  padding-inline-end: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Apple Notes-matched heading & body typography, with no extra margin above headings */
@@ -2720,24 +2743,24 @@ body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root
   padding: 7px 7px 7px 8px;
 }
 
-body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-source-view.mod-cm6 .cm-scroller,
-body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-reading-view .markdown-preview-view {
+body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller,
+body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view > .markdown-preview-view {
   padding-top: calc(54px + env(safe-area-inset-top, 0px));
   padding-left: 20px;
   padding-right: 20px;
   padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
 }
 
-body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-source-view.mod-cm6.is-searching .cm-scroller,
-body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-reading-view.is-searching .markdown-preview-view,
-body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-source-view.mod-cm6.an-doc-search-open .cm-scroller,
-body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-reading-view.an-doc-search-open .markdown-preview-view {
+body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6.is-searching > .cm-editor > .cm-scroller,
+body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view.is-searching > .markdown-preview-view,
+body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6.an-doc-search-open > .cm-editor > .cm-scroller,
+body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view.an-doc-search-open > .markdown-preview-view {
   padding-top: calc(104px + env(safe-area-inset-top, 0px));
 }
 
-body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-source-view.mod-cm6.is-replacing .cm-scroller,
-body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-source-view.mod-cm6.an-doc-search-replace .cm-scroller,
-body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .markdown-reading-view.an-doc-search-replace .markdown-preview-view {
+body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6.is-replacing > .cm-editor > .cm-scroller,
+body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6.an-doc-search-replace > .cm-editor > .cm-scroller,
+body.apple-notes-mode.apple-notes-mode.an-compact-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view.an-doc-search-replace > .markdown-preview-view {
   padding-top: calc(144px + env(safe-area-inset-top, 0px));
 }
 

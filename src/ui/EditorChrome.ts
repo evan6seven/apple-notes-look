@@ -219,8 +219,15 @@ export class EditorChrome {
         ? "Created date — click to show edited date"
         : "Edited date — click to show created date";
 
+    // Remove any date headers inside embedded notes (e.g. if injected before an update)
+    view.contentEl
+      .querySelectorAll(
+        ".markdown-embed .an-editor-date-header, .internal-embed .an-editor-date-header"
+      )
+      .forEach((el) => el.remove());
+
     const containers = view.contentEl.querySelectorAll<HTMLElement>(
-      ".cm-sizer, .markdown-preview-sizer"
+      ":scope > .markdown-source-view > .cm-editor > .cm-scroller > .cm-sizer, :scope > .markdown-reading-view > .markdown-preview-view > .markdown-preview-sizer"
     );
 
     containers.forEach((sizer) => {
