@@ -1,5 +1,5 @@
-import { Compartment } from "@codemirror/state";
-import { drawSelection, EditorView } from "@codemirror/view";
+import { Compartment, Prec } from "@codemirror/state";
+import { BlockType, drawSelection, EditorView, keymap, ViewPlugin } from "@codemirror/view";
 import { MarkdownView, Notice, Platform, Plugin } from "obsidian";
 import { isSupportedNoteFile, NoteIndex } from "./index/NoteIndex";
 import { AppleNotesSettingTab } from "./settings";
@@ -7,6 +7,79 @@ import { AppleNotesSettings, DEFAULT_SETTINGS } from "./types";
 import { AppleNotesShell } from "./ui/AppleNotesShell";
 import { searchHighlightExtension } from "./ui/searchHighlight";
 import { registerRibbonIcon } from "./utils/icons";
+
+const noteScroller = 'body.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller';
+
+function firstBodyPosition(view: EditorView): number {
+  const { doc } = view.state;
+  // Obsidian replaces hidden YAML with a block widget before the first body line.
+  const first = view.lineBlockAt(0);
+  return first.type === BlockType.WidgetRange && doc.line(1).text === "---"
+    ? Math.min(first.to + 1, doc.length)
+    : 0;
+}
+
+function moveUpToTitle(view: EditorView): boolean {
+  const { selection, doc } = view.state;
+  const { scrollDOM } = view;
+  if (
+    selection.ranges.length !== 1 ||
+    !selection.main.empty ||
+    !scrollDOM.matches(noteScroller) ||
+    view.composing ||
+    view.contentDOM.hasAttribute("aria-activedescendant")
+  ) return false;
+
+  const start = firstBodyPosition(view);
+  const { head, assoc } = selection.main;
+  if (head < start || head > doc.lineAt(start).to) return false;
+  const caret = view.coordsAtPos(head, assoc || 1);
+  const beginning = view.coordsAtPos(start, 1);
+  if (!caret || !beginning || caret.top >= beginning.bottom) return false;
+
+  const title = scrollDOM.querySelector<HTMLElement>(":scope > .cm-sizer > .inline-title");
+  if (!title?.isContentEditable || !title.getClientRects().length) return false;
+
+  scrollDOM.scrollTop = 0;
+  title.focus({ preventScroll: true });
+  // Leave a caret so typing won't replace the entire filename.
+  const range = title.ownerDocument.createRange();
+  range.selectNodeContents(title);
+  range.collapse(false);
+  const sel = title.ownerDocument.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(range);
+  return true;
+}
+
+// The inline title is outside CodeMirror's contentDOM, so keymaps miss its events.
+const titleNavigation = ViewPlugin.define((view) => {
+  const { scrollDOM } = view;
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (
+      event.key !== "ArrowDown" || event.defaultPrevented || event.isComposing ||
+      event.shiftKey || event.metaKey || event.ctrlKey || event.altKey ||
+      event.target === view.contentDOM || !scrollDOM.matches(noteScroller)
+    ) return;
+
+    const title = scrollDOM.querySelector<HTMLElement>(":scope > .cm-sizer > .inline-title");
+    if (!title?.isContentEditable || event.target !== title) return;
+    const selection = title.ownerDocument.getSelection();
+    if (!selection?.rangeCount || !selection.isCollapsed) return;
+
+    // Let the browser move between wrapped title lines. A caret collapsed
+    // after the title's last child can have an empty bounding rectangle.
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    if (rect.height && rect.bottom + rect.height / 2 < title.getBoundingClientRect().bottom) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    view.dispatch({ selection: { anchor: firstBodyPosition(view) }, scrollIntoView: true });
+    view.focus();
+  };
+  scrollDOM.addEventListener("keydown", onKeyDown, true);
+  return { destroy: () => scrollDOM.removeEventListener("keydown", onKeyDown, true) };
+});
 
 export default class AppleNotesPlugin extends Plugin {
   settings: AppleNotesSettings = { ...DEFAULT_SETTINGS };
@@ -23,6 +96,16 @@ export default class AppleNotesPlugin extends Plugin {
     this.registerEditorExtension(
       this.cursorCompartment.of(this.getCursorExtension(this.settings.enabled))
     );
+    // The toolbar stays fixed while the scroller's top padding scrolls away.
+    // Reuse the live padding so Find, Replace and compact mode stay in sync.
+    this.registerEditorExtension(
+      EditorView.scrollMargins.of(({ scrollDOM }) => {
+        if (!scrollDOM.matches(noteScroller)) return null;
+        return { top: parseFloat(scrollDOM.win.getComputedStyle(scrollDOM).paddingTop) };
+      })
+    );
+    this.registerEditorExtension(Prec.highest(keymap.of([{ key: "ArrowUp", run: moveUpToTitle }])));
+    this.registerEditorExtension(titleNavigation);
     this.registerEditorExtension(searchHighlightExtension);
 
     this.index = new NoteIndex(

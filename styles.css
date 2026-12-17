@@ -16,6 +16,7 @@ body.apple-notes-mode {
   --an-text-primary: #262628;
   --an-text-secondary: #3c3c43;
   --an-text-muted: #86868b;
+  --an-checklist-ring: #bdbdbd;
   --an-editor-text: #454545;
   --an-editor-date: #949494;
 
@@ -71,6 +72,7 @@ body.apple-notes-mode.theme-dark {
   --an-text-primary: #f0f0f2;
   --an-text-secondary: #d1d1d6;
   --an-text-muted: #8e8e93;
+  --an-checklist-ring: var(--an-text-muted);
   --an-editor-text: #e2e2e4;
   --an-editor-date: #8e8e93;
 
@@ -1852,12 +1854,53 @@ body.apple-notes-mode .workspace-split.mod-root .cm-focused > .cm-scroller > .cm
   animation-duration: 1.05s;
 }
 
-/* Apple Notes circular yellow checkboxes */
+/* Align the ring with the body margin and keep wrapped text under the label. */
+body.apple-notes-mode .workspace-split.mod-root {
+  --an-task-size: 16.5px;
+  --an-task-indent: 23px;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .HyperMD-task-line,
+body.apple-notes-mode .workspace-split.mod-root .markdown-rendered ul > li.task-list-item {
+  --list-spacing: 0;
+}
+
+/* The reference has 22px between adjacent ring centers at desktop size. */
+body.apple-notes-mode .workspace-split.mod-root .cm-line.HyperMD-task-line + .cm-line.HyperMD-task-line,
+body.apple-notes-mode .workspace-split.mod-root .markdown-rendered ul > li.task-list-item + li.task-list-item {
+  padding-block-start: 2.5px;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .HyperMD-task-line .cm-formatting-list-ul {
+  padding-inline-start: 0;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .markdown-source-view.mod-cm6 .task-list-label {
+  margin-inline-start: 0;
+}
+
+body.apple-notes-mode .workspace-split.mod-root .markdown-rendered ul > li.task-list-item {
+  margin-inline-start: var(--an-task-indent);
+}
+
+body.apple-notes-mode .workspace-split.mod-root .markdown-rendered ul.contains-task-list {
+  margin-block: 0;
+}
+
 body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root input[type="checkbox"].task-list-item-checkbox {
+  --checkbox-size: var(--an-task-size);
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
   border-radius: 50%;
-  border: 1.5px solid var(--an-text-muted);
-  width: 16px;
-  height: 16px;
+  border: 1.25px solid var(--an-checklist-ring);
+  vertical-align: middle;
+  top: -0.08em;
+  margin-inline: 1px calc(var(--an-task-indent) - var(--checkbox-size) - 1px);
+}
+
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-rendered ul > li.task-list-item > .task-list-item-checkbox,
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .markdown-rendered ul > li.task-list-item > p > .task-list-item-checkbox {
+  margin-inline-start: calc(1px - var(--an-task-indent));
 }
 
 body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root input[type="checkbox"].task-list-item-checkbox:checked {
