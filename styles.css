@@ -1663,11 +1663,11 @@ body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .workspace-leaf
   padding-top: 146px;
 }
 
-/* Obsidian sets inline bottom padding to half the viewport for scrolling past the last line. */
+/* Replace Obsidian's half-viewport scroll-past-end padding with a ~4-line scroll buffer. */
 body.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-source-view > .cm-editor > .cm-scroller > .cm-sizer > .cm-contentContainer > .cm-content,
 body.apple-notes-mode .workspace-split.mod-root .workspace-leaf-content[data-type="markdown"] > .view-content > .markdown-reading-view > .markdown-preview-view > .markdown-preview-sizer {
   /* stylelint-disable-next-line declaration-no-important -- Overrides Obsidian's inline scroll-past-end padding-bottom */
-  padding-bottom: 0 !important;
+  padding-bottom: calc(4 * var(--font-text-size) * var(--line-height-normal)) !important;
 }
 
 /* Centered Apple Notes timestamp directly above Inline Title */
