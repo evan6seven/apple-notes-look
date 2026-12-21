@@ -1930,6 +1930,7 @@ body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root input[type="che
 
 /* Pin state is shown in the notes list. Keep the panel only when it has another row. */
 body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .metadata-property[data-property-key="pinned" i],
+body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .metadata-property[data-property-key="pinned-in-folder" i],
 body.apple-notes-mode.apple-notes-mode .workspace-split.mod-root .metadata-container.an-metadata-only-pinned,
 body.apple-notes-mode.apple-notes-mode.an-hide-all-properties .workspace-split.mod-root .metadata-container {
   display: none;

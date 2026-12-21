@@ -26,6 +26,7 @@ export interface AppleNotesSettings {
   showRibbonInAppleNotesMode: boolean;
   includeSubfolderNotes: boolean;
   pinnedNonMarkdownPaths: string[];
+  folderPinnedNonMarkdownPaths: string[];
 }
 
 export const DEFAULT_SETTINGS: AppleNotesSettings = {
@@ -50,11 +51,13 @@ export const DEFAULT_SETTINGS: AppleNotesSettings = {
   showRibbonInAppleNotesMode: false,
   includeSubfolderNotes: false,
   pinnedNonMarkdownPaths: [],
+  folderPinnedNonMarkdownPaths: [],
 };
 
 export const FOLDER_ALL_ID = "__all__";
 export const FOLDER_ROOT_ID = "__root__";
 
+export type PinScope = "global" | "folder";
 export type NoteFileType = "markdown" | "base";
 
 export interface NoteMeta {
@@ -64,7 +67,7 @@ export interface NoteMeta {
   fileType: NoteFileType;
   folderPath: string;
   folderLabel: string;
-  pinned: boolean;
+  pinScope: PinScope | null;
   mtime: number;
   ctime: number;
   snippet: string;

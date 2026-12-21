@@ -89,9 +89,10 @@ function syncMetadataContainer(container: HTMLElement): void {
   const props = container.querySelectorAll<HTMLElement>(".metadata-property");
   let hasVisibleNonPinned = false;
   props.forEach((prop) => {
-    const key = prop.getAttribute("data-property-key") ?? "";
+    const key = prop.getAttribute("data-property-key")?.toLowerCase();
     if (
-      key.toLowerCase() !== "pinned" &&
+      key !== "pinned" &&
+      key !== "pinned-in-folder" &&
       !prop.hidden &&
       !prop.classList.contains("is-hidden")
     ) {

@@ -15,6 +15,7 @@ import {
   CompactView,
   FOLDER_ALL_ID,
   FOLDER_ROOT_ID,
+  PinScope,
 } from "../types";
 import { BasePopoverController } from "./BasePopover";
 import { installDocumentSearchIcons } from "./documentSearchIcons";
@@ -205,7 +206,7 @@ export class AppleNotesShell {
         onSelectSubfolder: (folderId) => this.selectSubfolder(folderId),
         onDropFolder: (source, target, placement) => void this.dropFolder(source, target, placement),
         onMoveFolderPrompt: (folder) => this.promptMoveFolder(folder),
-        onTogglePin: (file) => void this.togglePin(file),
+        onTogglePin: (file, scope) => void this.togglePin(file, scope),
         onDeleteNote: (file) => void this.deleteNote(file),
         onDuplicateNote: (file) => void this.duplicateNote(file),
         onMoveNotePrompt: (file) => this.promptMoveNote(file),
@@ -238,7 +239,7 @@ export class AppleNotesShell {
       {
         onCreateNote: () => void this.createNote(null),
         onBackToNotes: () => this.navigateBack(),
-        onTogglePin: (file) => void this.togglePin(file),
+        onTogglePin: (file, scope) => void this.togglePin(file, scope),
         onDeleteNote: (file) => void this.deleteNote(file),
         onDuplicateNote: (file) => void this.duplicateNote(file),
         onMoveNotePrompt: (file) => this.promptMoveNote(file),
@@ -1017,9 +1018,13 @@ export class AppleNotesShell {
     this.refreshAll();
   }
 
-  async togglePin(file: TFile): Promise<void> {
+  async togglePin(file: TFile, scope: PinScope, showNotice = false): Promise<void> {
     try {
-      await this.index.togglePin(file);
+      const pinned = await this.index.togglePin(file, scope);
+      if (showNotice) {
+        const destination = scope === "folder" ? "in folder only" : "everywhere";
+        new Notice(pinned ? `Pinned ${destination}` : "Unpinned");
+      }
     } catch (err) {
       new Notice(`Could not update pin status: ${String(err)}`);
     }

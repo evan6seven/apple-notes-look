@@ -1,6 +1,6 @@
 import { Compartment, Prec } from "@codemirror/state";
 import { BlockType, drawSelection, EditorView, keymap, ViewPlugin } from "@codemirror/view";
-import { MarkdownView, Notice, Platform, Plugin } from "obsidian";
+import { MarkdownView, Platform, Plugin } from "obsidian";
 import { isSupportedNoteFile, NoteIndex } from "./index/NoteIndex";
 import { AppleNotesSettingTab } from "./settings";
 import { AppleNotesSettings, DEFAULT_SETTINGS } from "./types";
@@ -158,20 +158,20 @@ export default class AppleNotesPlugin extends Plugin {
       },
     });
 
-    this.addCommand({
-      id: "toggle-pin-active-note",
-      name: "Pin / Unpin Active Note",
-      checkCallback: (checking) => {
-        const file = this.app.workspace.getActiveFile();
-        if (!file || !isSupportedNoteFile(file)) return false;
-        if (!checking) {
-          void this.index.togglePin(file).then((pinned) => {
-            new Notice(pinned ? "Pinned" : "Unpinned");
-          });
-        }
-        return true;
-      },
-    });
+    for (const scope of ["global", "folder"] as const) {
+      this.addCommand({
+        id: scope === "global" ? "toggle-pin-active-note" : "toggle-folder-pin-active-note",
+        name: scope === "global"
+          ? "Pin / Unpin Active Note Everywhere"
+          : "Pin / Unpin Active Note in Folder Only",
+        checkCallback: (checking) => {
+          const file = this.app.workspace.getActiveFile();
+          if (!file || !isSupportedNoteFile(file)) return false;
+          if (!checking) void this.shell.togglePin(file, scope, true);
+          return true;
+        },
+      });
+    }
 
     this.addCommand({
       id: "navigate-back",

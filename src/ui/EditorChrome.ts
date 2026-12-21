@@ -8,6 +8,7 @@ import {
   Notice,
   TFile,
 } from "obsidian";
+import { addPinActions, TogglePin } from "./pinMenu";
 import { NoteIndex } from "../index/NoteIndex";
 import { AppleNotesSettings } from "../types";
 import { formatEditorDateHeader } from "../utils/dates";
@@ -17,7 +18,7 @@ import { isHtmlElement } from "../utils/dom";
 export interface EditorChromeCallbacks {
   onCreateNote: () => void;
   onBackToNotes: () => void;
-  onTogglePin: (file: TFile) => void;
+  onTogglePin: TogglePin;
   onDeleteNote: (file: TFile) => void;
   onDuplicateNote: (file: TFile) => void;
   onMoveNotePrompt: (file: TFile) => void;
@@ -429,23 +430,8 @@ export class EditorChrome {
 
     if (file) {
       const meta = this.index.getNote(file.path);
-      const isPinned = meta?.pinned ?? false;
-
-      menu.addItem((item) =>
-        item
-          .setTitle(
-            isPinned
-              ? file.extension === "base"
-                ? "Unpin Base"
-                : "Unpin Note"
-              : file.extension === "base"
-                ? "Pin Base"
-                : "Pin Note"
-          )
-          .setIcon("pin")
-          .setChecked(isPinned)
-          .onClick(() => this.callbacks.onTogglePin(file))
-      );
+      const scope = meta ? meta.pinScope : this.index.readPinScope(file);
+      addPinActions(menu, file, scope, this.callbacks.onTogglePin);
 
       menu.addItem((item) =>
         item

@@ -1,4 +1,5 @@
 import { App, Menu, Platform, TFile, TFolder } from "obsidian";
+import { addPinActions, TogglePin } from "./pinMenu";
 import { NoteIndex } from "../index/NoteIndex";
 import {
   AppleNotesSettings,
@@ -30,7 +31,7 @@ export interface NotesListCallbacks {
   onSelectSubfolder: (folderId: string) => void;
   onDropFolder: FolderDropHandler;
   onMoveFolderPrompt: (folder: TFolder) => void;
-  onTogglePin: (file: TFile) => void;
+  onTogglePin: TogglePin;
   onDeleteNote: (file: TFile) => void;
   onDuplicateNote: (file: TFile) => void;
   onMoveNotePrompt: (file: TFile) => void;
@@ -593,8 +594,15 @@ export class NotesListPane {
       return;
     }
 
-    const pinned = notes.filter((n) => n.pinned);
-    const regular = notes.filter((n) => !n.pinned);
+    const pinned: NoteMeta[] = [];
+    const regular: NoteMeta[] = [];
+    for (const note of notes) {
+      const ownFolder = note.folderPath || FOLDER_ROOT_ID;
+      const isPinned = note.pinScope === "global" ||
+        (note.pinScope === "folder" && settings.selectedFolderId === ownFolder);
+      if (isPinned) pinned.push(note);
+      else regular.push(note);
+    }
 
     // Pinned section
     if (pinned.length > 0) {
@@ -1230,12 +1238,7 @@ export class NotesListPane {
   private openNoteContextMenu(e: MouseEvent, note: NoteMeta): void {
     const menu = new Menu();
 
-    menu.addItem((item) =>
-      item
-        .setTitle(note.pinned ? "Unpin Note" : "Pin Note")
-        .setIcon("pin")
-        .onClick(() => this.callbacks.onTogglePin(note.file))
-    );
+    addPinActions(menu, note.file, note.pinScope, this.callbacks.onTogglePin);
 
     menu.addItem((item) =>
       item

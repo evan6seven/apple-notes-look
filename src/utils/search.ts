@@ -209,7 +209,7 @@ export function scoreSearchMatch(
     score += 200;
   }
 
-  if (note.pinned) {
+  if (note.pinScope === "global") {
     score += 40;
   }
 

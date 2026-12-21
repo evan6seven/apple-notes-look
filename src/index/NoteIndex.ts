@@ -6,6 +6,7 @@ import {
   FolderTreeItem,
   NoteFileType,
   NoteMeta,
+  PinScope,
 } from "../types";
 import { getParentPath } from "../utils/folderDrag";
 import { parseSearchTerms } from "../utils/search";
@@ -18,6 +19,12 @@ export function isSupportedNoteFile(file: TAbstractFile): file is TFile {
     file instanceof TFile &&
     (file.extension === "md" || file.extension === "base")
   );
+}
+
+function frontmatterPinScope(fm?: Record<string, unknown>): PinScope | null {
+  if (fm?.pinned === true || fm?.pinned === "true") return "global";
+  const folderPin = fm?.["pinned-in-folder"];
+  return folderPin === true || folderPin === "true" ? "folder" : null;
 }
 
 function getFileType(file: TFile): NoteFileType {
@@ -124,13 +131,13 @@ export class NoteIndex {
     return this.isFolderExcluded(folderPath);
   }
 
-  private readPinnedState(file: TFile): boolean {
+  readPinScope(file: TFile): PinScope | null {
     if (file.extension === "base") {
-      return this.getSettings().pinnedNonMarkdownPaths.includes(file.path);
+      const settings = this.getSettings();
+      if (settings.pinnedNonMarkdownPaths.includes(file.path)) return "global";
+      return settings.folderPinnedNonMarkdownPaths.includes(file.path) ? "folder" : null;
     }
-    const cache = this.app.metadataCache.getFileCache(file);
-    const pinned: unknown = cache?.frontmatter?.pinned;
-    return pinned === true || pinned === "true";
+    return frontmatterPinScope(this.app.metadataCache.getFileCache(file)?.frontmatter);
   }
 
   async indexAll(): Promise<void> {
@@ -184,7 +191,7 @@ export class NoteIndex {
       fileType,
       folderPath: isRoot ? "" : file.parent!.path,
       folderLabel: isRoot ? settings.rootFolderLabel : file.parent!.name,
-      pinned: this.readPinnedState(file),
+      pinScope: this.readPinScope(file),
       mtime: file.stat.mtime,
       ctime: file.stat.ctime,
       snippet: fileType === "base" ? "Base" : "",
@@ -219,7 +226,7 @@ export class NoteIndex {
           fileType: "base",
           folderPath: isRoot ? "" : file.parent!.path,
           folderLabel: isRoot ? settings.rootFolderLabel : file.parent!.name,
-          pinned: this.readPinnedState(file),
+          pinScope: this.readPinScope(file),
           mtime: file.stat.mtime,
           ctime: file.stat.ctime,
           snippet: baseSummary.snippet,
@@ -237,7 +244,7 @@ export class NoteIndex {
           fileType: "markdown",
           folderPath: isRoot ? "" : file.parent!.path,
           folderLabel: isRoot ? settings.rootFolderLabel : file.parent!.name,
-          pinned: this.readPinnedState(file),
+          pinScope: this.readPinScope(file),
           mtime: file.stat.mtime,
           ctime: file.stat.ctime,
           snippet: extracted.snippet,
@@ -260,27 +267,37 @@ export class NoteIndex {
       void this.refreshFileContent(file, true);
       return;
     }
-    const pinned = this.readPinnedState(file);
+    const pinScope = this.readPinScope(file);
     const changed =
-      existing.pinned !== pinned ||
+      existing.pinScope !== pinScope ||
       existing.mtime !== file.stat.mtime ||
       existing.ctime !== file.stat.ctime;
-    existing.pinned = pinned;
+    existing.pinScope = pinScope;
     existing.mtime = file.stat.mtime;
     existing.ctime = file.stat.ctime;
     if (changed) this.scheduleNotify(false);
   }
 
+  // Bases have no note frontmatter. Keep both lists in sync on file and folder moves.
+  private updateBasePinPaths(oldPath: string, newPath?: string): void {
+    const settings = this.getSettings();
+    const patch: Partial<AppleNotesSettings> = {};
+    const matches = (path: string) => path === oldPath || path.startsWith(`${oldPath}/`);
+    for (const key of ["pinnedNonMarkdownPaths", "folderPinnedNonMarkdownPaths"] as const) {
+      const paths = settings[key];
+      if (!paths.some(matches)) continue;
+      patch[key] = newPath === undefined
+        ? paths.filter(path => !matches(path))
+        : paths.map(path => matches(path) ? newPath + path.slice(oldPath.length) : path);
+    }
+    if (Object.keys(patch).length) void this.updateSettings(patch);
+  }
+
   handleDelete(file: TAbstractFile): void {
+    this.updateBasePinPaths(file.path);
     if (file instanceof TFile) {
       if (this.notes.delete(file.path)) {
         this.scheduleNotify(false);
-      }
-      const pinnedList = this.getSettings().pinnedNonMarkdownPaths;
-      if (pinnedList.includes(file.path)) {
-        void this.updateSettings({
-          pinnedNonMarkdownPaths: pinnedList.filter((p) => p !== file.path),
-        });
       }
     } else if (file instanceof TFolder) {
       const prefix = `${file.path}/`;
@@ -299,16 +316,9 @@ export class NoteIndex {
   }
 
   handleRename(file: TAbstractFile, oldPath: string): void {
+    this.updateBasePinPaths(oldPath, file.path);
     if (isSupportedNoteFile(file)) {
       this.notes.delete(oldPath);
-      const pinnedList = this.getSettings().pinnedNonMarkdownPaths;
-      if (pinnedList.includes(oldPath)) {
-        void this.updateSettings({
-          pinnedNonMarkdownPaths: pinnedList.map((p) =>
-            p === oldPath ? file.path : p
-          ),
-        });
-      }
       void this.refreshFileContent(file, true);
     } else if (file instanceof TFolder) {
       const oldPrefix = `${oldPath}/`;
@@ -589,48 +599,36 @@ export class NoteIndex {
     return null;
   }
 
-  async togglePin(file: TFile): Promise<boolean> {
+  async togglePin(file: TFile, scope: PinScope): Promise<boolean> {
+    let next: PinScope | null = null;
     if (file.extension === "base") {
-      const cur = new Set(this.getSettings().pinnedNonMarkdownPaths);
-      let nextPinned = false;
-      if (cur.has(file.path)) {
-        cur.delete(file.path);
-        nextPinned = false;
-      } else {
-        cur.add(file.path);
-        nextPinned = true;
-      }
+      const settings = this.getSettings();
+      next = this.readPinScope(file) === scope ? null : scope;
+      const globalPins = settings.pinnedNonMarkdownPaths.filter(path => path !== file.path);
+      const folderPins = settings.folderPinnedNonMarkdownPaths.filter(path => path !== file.path);
+      if (next === "global") globalPins.push(file.path);
+      if (next === "folder") folderPins.push(file.path);
       await this.updateSettings({
-        pinnedNonMarkdownPaths: Array.from(cur),
+        pinnedNonMarkdownPaths: globalPins,
+        folderPinnedNonMarkdownPaths: folderPins,
       });
-      const existing = this.notes.get(file.path);
-      if (existing) {
-        existing.pinned = nextPinned;
-        this.scheduleNotify(true);
-      }
-      return nextPinned;
-    }
-
-    let nextPinned = false;
-    await this.app.fileManager.processFrontMatter(
-      file,
-      (fm: Record<string, unknown>) => {
-        const currentlyPinned = fm.pinned === true || fm.pinned === "true";
-        if (currentlyPinned) {
-          delete fm.pinned;
-          nextPinned = false;
-        } else {
-          fm.pinned = true;
-          nextPinned = true;
+    } else {
+      await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+        next = frontmatterPinScope(fm) === scope ? null : scope;
+        if (fm.pinned === true || fm.pinned === "true") delete fm.pinned;
+        if (fm["pinned-in-folder"] === true || fm["pinned-in-folder"] === "true") {
+          delete fm["pinned-in-folder"];
         }
-      }
-    );
+        if (next === "global") fm.pinned = true;
+        if (next === "folder") fm["pinned-in-folder"] = true;
+      });
+    }
 
     const existing = this.notes.get(file.path);
     if (existing) {
-      existing.pinned = nextPinned;
+      existing.pinScope = next;
       this.scheduleNotify(true);
     }
-    return nextPinned;
+    return next !== null;
   }
 }
