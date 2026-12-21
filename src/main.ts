@@ -101,7 +101,12 @@ export default class AppleNotesPlugin extends Plugin {
     this.registerEditorExtension(
       EditorView.scrollMargins.of(({ scrollDOM }) => {
         if (!scrollDOM.matches(noteScroller)) return null;
-        return { top: parseFloat(scrollDOM.win.getComputedStyle(scrollDOM).paddingTop) };
+        const style = scrollDOM.win.getComputedStyle(scrollDOM);
+        const top = parseFloat(style.paddingTop);
+        if (Platform.isIosApp && Platform.isTablet && scrollDOM.ownerDocument.body.hasClass("mod-toolbar-open")) {
+          return { top, bottom: parseFloat(style.scrollPaddingBottom) || 0 };
+        }
+        return { top };
       })
     );
     this.registerEditorExtension(Prec.highest(keymap.of([{ key: "ArrowUp", run: moveUpToTitle }])));

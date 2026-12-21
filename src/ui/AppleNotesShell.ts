@@ -515,6 +515,7 @@ export class AppleNotesShell {
 
     doc.body.removeClass("apple-notes-mode");
     doc.body.removeClass("an-mobile-platform");
+    doc.body.removeClass("an-ipad-windowed");
     doc.body.removeClass("an-compact-mode");
     doc.body.removeClass("an-transitions-ready");
     doc.body.removeClass("an-mobile-keyboard-open");
@@ -536,6 +537,14 @@ export class AppleNotesShell {
       // Obsidian's mobile pull action only recognizes touches inside the root split.
       const parent = doc.querySelector(next ? ".workspace-split.mod-root" : ".workspace");
       parent?.prepend(this.shellLeftEl);
+    }
+    if (Platform.isIosApp && Platform.isTablet) {
+      // iPadOS can report screen dimensions in portrait order after rotation.
+      const { innerWidth, innerHeight, screen } = doc.defaultView ?? window;
+      const windowed =
+        Math.min(innerWidth, innerHeight) + 1 < Math.min(screen.width, screen.height) ||
+        Math.max(innerWidth, innerHeight) + 1 < Math.max(screen.width, screen.height);
+      doc.body.classList.toggle("an-ipad-windowed", windowed);
     }
     doc.body.classList.toggle("an-compact-mode", next);
     if (next) {
