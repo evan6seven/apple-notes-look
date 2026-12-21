@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { createInterface } from "node:readline";
 
 const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)$/;
 
@@ -42,7 +43,8 @@ function parseArgs(argv) {
       dryRun = true;
     } else if (arg === "-h" || arg === "--help") {
       console.log(
-        "Usage: node scripts/release.mjs [patch|minor|major|X.Y.Z] [--dry-run]"
+        "Usage: node scripts/release.mjs [patch|minor|major|X.Y.Z] [--dry-run]\n" +
+          "Choose minor (2) or patch (3). Major (1) switches to YY.0.0 when the local year is newer."
       );
       process.exit(0);
     } else if (!bumpArg) {
@@ -54,7 +56,31 @@ function parseArgs(argv) {
   return { dryRun, bumpArg };
 }
 
-function computeNextVersion(currentVersion, bumpArg) {
+async function promptForVersion(currentVersion, options) {
+  console.log(`\nCurrent version: ${currentVersion}`);
+  for (const { key, label, version } of options) {
+    console.log(`  ${key}  ${label} → ${version}`);
+  }
+  const keys = options.map(({ key }) => key).join("/");
+  const input = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+    prompt: `Which number should increase? [${keys}] `,
+  });
+  input.prompt();
+  for await (const line of input) {
+    const choice = line.trim().toLowerCase();
+    const selected = options.find(
+      ({ key, name, label }) => choice === key || choice === name || choice === label.toLowerCase()
+    );
+    if (selected) return selected.version;
+    console.log(`Choose an available option [${keys}].`);
+    input.prompt();
+  }
+  fail("No version selected. Release cancelled.");
+}
+
+async function computeNextVersion(currentVersion, bumpArg) {
   const match = currentVersion.match(SEMVER_RE);
   if (!match) {
     fail(
@@ -63,20 +89,28 @@ function computeNextVersion(currentVersion, bumpArg) {
   }
   const [major, minor, patch] = match.slice(1).map(Number);
 
-  if (!bumpArg || bumpArg === "patch") {
-    return `${major}.${minor}.${patch + 1}`;
-  }
-  if (bumpArg === "minor") {
-    return `${major}.${minor + 1}.0`;
-  }
-  if (bumpArg === "major") {
-    return `${major + 1}.0.0`;
-  }
   if (SEMVER_RE.test(bumpArg)) {
     return bumpArg;
   }
+  const year = new Date().getFullYear() % 100;
+  if (major > year) {
+    fail(`Version ${currentVersion} is ahead of release year ${year}. Check the system date or specify a version.`);
+  }
+  const options = [
+    { key: "2", name: "minor", label: "Minor", version: `${major}.${minor + 1}.0` },
+    { key: "3", name: "patch", label: "Patch", version: `${major}.${minor}.${patch + 1}` },
+  ];
+  if (major < year) {
+    options.unshift({ key: "1", name: "major", label: "Year", version: `${year}.0.0` });
+  }
+  if (!bumpArg) return promptForVersion(currentVersion, options);
+  const selected = options.find(({ name }) => name === bumpArg);
+  if (selected) return selected.version;
+  if (bumpArg === "major") {
+    fail(`Version ${currentVersion} already uses the current year. Choose minor or patch.`);
+  }
   fail(
-    `Invalid version/bump "${bumpArg}". Use patch, minor, major, or X.Y.Z.`
+    `Invalid version/bump "${bumpArg}". Use ${options.map(({ name }) => name).join(", ")}, or X.Y.Z.`
   );
 }
 
@@ -281,7 +315,7 @@ if (!existingTagCommit && !bumpArg) {
       `HEAD is already tagged as ${currentVersion}. There are no new commits to release.`
     );
   }
-  targetVersion = computeNextVersion(currentVersion, bumpArg);
+  targetVersion = await computeNextVersion(currentVersion, bumpArg);
   const targetTagExists = run(
     "git",
     ["rev-parse", "-q", "--verify", `refs/tags/${targetVersion}`],
