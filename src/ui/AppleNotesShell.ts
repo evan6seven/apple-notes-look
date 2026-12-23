@@ -9,7 +9,7 @@ import {
   TFolder,
   WorkspaceLeaf,
 } from "obsidian";
-import { NoteIndex } from "../index/NoteIndex";
+import { isSupportedNoteFile, NoteIndex } from "../index/NoteIndex";
 import {
   AppleNotesSettings,
   CompactView,
@@ -36,6 +36,7 @@ import {
 } from "../utils/search";
 
 const COMPACT_BREAKPOINT_PX = 768;
+const PHONE_VIEW_KEY = "apple-notes-look:phone-view";
 
 export interface ShellCallbacks {
   getSettings: () => AppleNotesSettings;
@@ -61,6 +62,7 @@ export class AppleNotesShell {
 
   private compactMode = false;
   private compactView: CompactView = "notes";
+  private awaitingPhoneEditor = false;
   private resizeHandler: (() => void) | null = null;
   private touchStartHandler: ((e: TouchEvent) => void) | null = null;
   private touchEndHandler: ((e: TouchEvent) => void) | null = null;
@@ -99,10 +101,45 @@ export class AppleNotesShell {
     return Platform.isPhone || window.innerWidth <= COMPACT_BREAKPOINT_PX;
   }
 
+  private restoreCompactView(): void {
+    this.compactView = "notes";
+    this.awaitingPhoneEditor = false;
+    if (!Platform.isPhone) return;
+
+    // Obsidian restores the file. Back leaves it open behind the list or folders.
+    let saved: unknown;
+    try {
+      saved = this.app.loadLocalStorage?.(PHONE_VIEW_KEY);
+    } catch {
+      // Storage may be unavailable. Use the current workspace below.
+    }
+    if (saved != null && saved !== "editor") {
+      if (saved === "folders") this.compactView = "folders";
+      return;
+    }
+
+    const file = this.app.workspace.getActiveFile();
+    if (file && isSupportedNoteFile(file)) {
+      // Also remember an open note on the first upgrade from a build without view state.
+      this.setCompactView("editor");
+    } else if (!file && saved === "editor") {
+      // On cold launch the file-open event can arrive after layout-ready.
+      this.awaitingPhoneEditor = true;
+    }
+  }
+
   setCompactView(view: CompactView): void {
+    this.awaitingPhoneEditor = false;
     this.compactView = view;
     if (this.mounted) {
       this.doc.body.dataset.anMobileView = view;
+      if (Platform.isPhone) {
+        try {
+          this.app.saveLocalStorage?.(PHONE_VIEW_KEY, view);
+        } catch {
+          // Navigation should still work when local storage is unavailable.
+        }
+      }
       if (view !== "editor") {
         this.doc.body.removeClass("an-mobile-keyboard-open");
       }
@@ -122,6 +159,7 @@ export class AppleNotesShell {
       const currentFolderId = this.callbacks.getSettings().selectedFolderId;
       const parentFolderId = this.index.getParentFolderId(currentFolderId);
       if (parentFolderId) {
+        if (this.awaitingPhoneEditor) this.setCompactView("notes");
         void this.handleSettingsUpdate({
           selectedFolderId: parentFolderId,
         }).then(() => {
@@ -164,7 +202,7 @@ export class AppleNotesShell {
     doc.body.addClass("apple-notes-mode");
     doc.body.classList.toggle("an-mobile-platform", Platform.isMobile);
     this.compactMode = this.computeCompactMode();
-    this.compactView = "notes";
+    this.restoreCompactView();
     this.applySettingsClasses();
 
     this.shellLeftEl = createDiv({ cls: "an-shell-left" });
@@ -430,10 +468,7 @@ export class AppleNotesShell {
 
     // Sync active file or auto-open the top note if desktop editor is empty
     const activeFile = this.app.workspace.getActiveFile();
-    if (
-      activeFile &&
-      (activeFile.extension === "md" || activeFile.extension === "base")
-    ) {
+    if (activeFile && isSupportedNoteFile(activeFile)) {
       this.notesPane.setActiveFile(activeFile.path);
       this.editorChrome.updateDateHeaderForActiveView();
     } else if (!this.compactMode) {
@@ -612,16 +647,12 @@ export class AppleNotesShell {
     this.notesPane?.setActiveFile(nextPath);
     this.basePopover?.scheduleScan();
     if (
-      this.compactMode &&
+      this.awaitingPhoneEditor &&
       !this.suppressAutoEditorJump &&
       file &&
-      (file.extension === "md" || file.extension === "base")
+      isSupportedNoteFile(file)
     ) {
-      // If user opened a file via wikilink / Quick Switcher while in editor or notes,
-      // ensure the editor screen is visible.
-      if (this.compactView === "editor") {
-        this.setCompactView("editor");
-      }
+      this.setCompactView("editor");
     }
     this.editorChrome?.updateDateHeaderForActiveView();
     if (this.currentSearchQuery.trim()) {
