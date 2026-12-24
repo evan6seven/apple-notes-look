@@ -43,8 +43,8 @@ function parseArgs(argv) {
       dryRun = true;
     } else if (arg === "-h" || arg === "--help") {
       console.log(
-        "Usage: node scripts/release.mjs [patch|minor|major|X.Y.Z] [--dry-run]\n" +
-          "Choose minor (2) or patch (3). Major (1) switches to YY.0.0 when the local year is newer."
+        "Usage: node scripts/release.mjs [keep|patch|minor|major|X.Y.Z] [--dry-run]\n" +
+          "Choose keep (0), minor (2), or patch (3). Major (1) switches to YY.0.0 when the local year is newer."
       );
       process.exit(0);
     } else if (!bumpArg) {
@@ -58,29 +58,41 @@ function parseArgs(argv) {
 
 async function promptForVersion(currentVersion, options) {
   console.log(`\nCurrent version: ${currentVersion}`);
-  for (const { key, label, version } of options) {
-    console.log(`  ${key}  ${label} → ${version}`);
+  for (const { key, label, version, detail } of options) {
+    const suffix = detail ? ` (${detail})` : "";
+    console.log(`  ${key}  ${label.padEnd(5)} → ${version}${suffix}`);
   }
   const keys = options.map(({ key }) => key).join("/");
   const input = createInterface({
     input: process.stdin,
     output: process.stdout,
-    prompt: `Which number should increase? [${keys}] `,
+    prompt: `Choose release version [${keys}]: `,
   });
   input.prompt();
   for await (const line of input) {
     const choice = line.trim().toLowerCase();
     const selected = options.find(
-      ({ key, name, label }) => choice === key || choice === name || choice === label.toLowerCase()
+      ({ key, name, label, aliases = [] }) =>
+        choice === key ||
+        choice === name ||
+        choice === label.toLowerCase() ||
+        aliases.includes(choice)
     );
-    if (selected) return selected.version;
+    if (selected) {
+      input.close();
+      return selected.version;
+    }
     console.log(`Choose an available option [${keys}].`);
     input.prompt();
   }
   fail("No version selected. Release cancelled.");
 }
 
-async function computeNextVersion(currentVersion, bumpArg) {
+async function computeNextVersion(
+  currentVersion,
+  bumpArg,
+  { existingTagCommit } = {}
+) {
   const match = currentVersion.match(SEMVER_RE);
   if (!match) {
     fail(
@@ -89,7 +101,7 @@ async function computeNextVersion(currentVersion, bumpArg) {
   }
   const [major, minor, patch] = match.slice(1).map(Number);
 
-  if (SEMVER_RE.test(bumpArg)) {
+  if (bumpArg && SEMVER_RE.test(bumpArg)) {
     return bumpArg;
   }
   const year = new Date().getFullYear() % 100;
@@ -99,15 +111,26 @@ async function computeNextVersion(currentVersion, bumpArg) {
   const options = [
     { key: "2", name: "minor", label: "Minor", version: `${major}.${minor + 1}.0` },
     { key: "3", name: "patch", label: "Patch", version: `${major}.${minor}.${patch + 1}` },
+    {
+      key: "0",
+      name: "keep",
+      label: "Keep",
+      aliases: ["current"],
+      version: currentVersion,
+      detail: existingTagCommit ? "re-release" : undefined,
+    },
   ];
   if (major < year) {
     options.unshift({ key: "1", name: "major", label: "Year", version: `${year}.0.0` });
   }
   if (!bumpArg) return promptForVersion(currentVersion, options);
-  const selected = options.find(({ name }) => name === bumpArg);
+  const normalizedArg = bumpArg.toLowerCase();
+  const selected = options.find(
+    ({ name, aliases = [] }) => name === normalizedArg || aliases.includes(normalizedArg)
+  );
   if (selected) return selected.version;
-  if (bumpArg === "major") {
-    fail(`Version ${currentVersion} already uses the current year. Choose minor or patch.`);
+  if (normalizedArg === "major") {
+    fail(`Version ${currentVersion} already uses the current year. Choose keep, minor, or patch.`);
   }
   fail(
     `Invalid version/bump "${bumpArg}". Use ${options.map(({ name }) => name).join(", ")}, or X.Y.Z.`
@@ -166,8 +189,8 @@ function watchReleaseWorkflow(tag, sha, repoSlug) {
     if (!raw) continue;
     try {
       const runs = JSON.parse(raw);
-      runInfo = runs.find(
-        (r) => r.headBranch === tag || (sha && r.headSha === sha)
+      runInfo = runs.find((r) =>
+        sha ? r.headSha === sha && r.headBranch === tag : r.headBranch === tag
       );
       if (runInfo) break;
     } catch {
@@ -292,8 +315,12 @@ const existingTagCommit = run(
   { allowFailure: true }
 );
 
+const lockPath = path.resolve("package-lock.json");
+const lock = fs.existsSync(lockPath) ? readJson("package-lock.json") : null;
+
 let targetVersion = currentVersion;
-let needsBump = false;
+let needsCommit = false;
+let reRelease = false;
 
 if (!existingTagCommit && !bumpArg) {
   // User already bumped manifest.json and pushed it
@@ -308,23 +335,42 @@ if (!existingTagCommit && !bumpArg) {
     );
   }
   targetVersion = currentVersion;
-  needsBump = false;
+  needsCommit = false;
 } else {
   if (!bumpArg && existingTagCommit === headSha) {
     fail(
       `HEAD is already tagged as ${currentVersion}. There are no new commits to release.`
     );
   }
-  targetVersion = await computeNextVersion(currentVersion, bumpArg);
-  const targetTagExists = run(
-    "git",
-    ["rev-parse", "-q", "--verify", `refs/tags/${targetVersion}`],
-    { allowFailure: true }
-  );
-  if (targetTagExists) {
-    fail(`Tag ${targetVersion} already exists.`);
+  targetVersion = await computeNextVersion(currentVersion, bumpArg, {
+    existingTagCommit,
+  });
+  reRelease = targetVersion === currentVersion && Boolean(existingTagCommit);
+  if (!reRelease) {
+    const targetTagExists = run(
+      "git",
+      ["rev-parse", "-q", "--verify", `refs/tags/${targetVersion}`],
+      { allowFailure: true }
+    );
+    if (targetTagExists) {
+      fail(`Tag ${targetVersion} already exists.`);
+    }
   }
-  needsBump = true;
+  const lockNeedsUpdate =
+    Boolean(lock) &&
+    (lock.version !== targetVersion ||
+      (lock.packages?.[""] && lock.packages[""].version !== targetVersion));
+  needsCommit =
+    manifest.version !== targetVersion ||
+    pkg.version !== targetVersion ||
+    versions[targetVersion] !== manifest.minAppVersion ||
+    lockNeedsUpdate;
+
+  if (reRelease && !needsCommit && existingTagCommit === headSha) {
+    fail(
+      `HEAD is already tagged as ${targetVersion}. Commit and push new changes before re-releasing ${targetVersion}.`
+    );
+  }
 }
 
 const remoteUrl = run("git", ["remote", "get-url", remote], {
@@ -337,28 +383,59 @@ console.log("Running lint checks...");
 runInherit("npm", ["run", "lint"]);
 
 if (dryRun) {
+  let actionSummary;
+  if (reRelease) {
+    actionSummary = needsCommit
+      ? `sync release metadata and move existing tag ${targetVersion}`
+      : `move existing tag ${targetVersion} to HEAD`;
+  } else if (needsCommit) {
+    actionSummary =
+      targetVersion !== currentVersion
+        ? `bump ${currentVersion} -> ${targetVersion}`
+        : `sync release metadata and tag ${targetVersion}`;
+  } else {
+    actionSummary = "tag existing version";
+  }
   console.log(
-    `\n[dry-run] Would release ${targetVersion} from ${branch} (${
-      needsBump ? `bump ${currentVersion} -> ${targetVersion}` : "tag existing version"
-    }) and push to ${remote}.`
+    `\n[dry-run] Would ${reRelease ? "re-release" : "release"} ${targetVersion} from ${branch} (${actionSummary}) and push to ${remote}.`
   );
   process.exit(0);
 }
 
-// 7. Create release bump commit (if needed), tag, and push to trigger GitHub Actions
-if (needsBump) {
-  console.log(`\nBumping version ${currentVersion} -> ${targetVersion}...`);
-  manifest.version = targetVersion;
-  pkg.version = targetVersion;
-  versions[targetVersion] = manifest.minAppVersion;
+// 7. Create release commit (if needed), tag, and push to trigger GitHub Actions
+const tagRefspec = reRelease
+  ? `+refs/tags/${targetVersion}`
+  : `refs/tags/${targetVersion}`;
 
-  writeJson("manifest.json", manifest);
-  writeJson("package.json", pkg);
-  writeJson("versions.json", versions);
+if (needsCommit) {
+  const isVersionBump = targetVersion !== currentVersion;
+  console.log(
+    isVersionBump
+      ? `\nBumping version ${currentVersion} -> ${targetVersion}...`
+      : `\nUpdating release metadata for ${targetVersion}...`
+  );
+  const filesToStage = [];
 
-  const filesToStage = ["manifest.json", "package.json", "versions.json"];
-  if (fs.existsSync(path.resolve("package-lock.json"))) {
-    const lock = readJson("package-lock.json");
+  if (manifest.version !== targetVersion) {
+    manifest.version = targetVersion;
+    writeJson("manifest.json", manifest);
+    filesToStage.push("manifest.json");
+  }
+  if (pkg.version !== targetVersion) {
+    pkg.version = targetVersion;
+    writeJson("package.json", pkg);
+    filesToStage.push("package.json");
+  }
+  if (versions[targetVersion] !== manifest.minAppVersion) {
+    versions[targetVersion] = manifest.minAppVersion;
+    writeJson("versions.json", versions);
+    filesToStage.push("versions.json");
+  }
+  if (
+    lock &&
+    (lock.version !== targetVersion ||
+      (lock.packages?.[""] && lock.packages[""].version !== targetVersion))
+  ) {
     lock.version = targetVersion;
     if (lock.packages?.[""]) {
       lock.packages[""].version = targetVersion;
@@ -368,31 +445,51 @@ if (needsBump) {
   }
 
   run("git", ["add", ...filesToStage]);
-  run("git", ["commit", "-m", `Release ${targetVersion}`]);
-  run("git", ["tag", targetVersion]);
+  run("git", [
+    "commit",
+    "-m",
+    isVersionBump
+      ? `Release ${targetVersion}`
+      : `Update release metadata for ${targetVersion}`,
+  ]);
+  run("git", reRelease ? ["tag", "-f", targetVersion] : ["tag", targetVersion]);
 
   try {
-    console.log(`Pushing ${branch} and tag ${targetVersion} to ${remote}...`);
-    runInherit("git", [
-      "push",
-      "--atomic",
-      remote,
-      branch,
-      `refs/tags/${targetVersion}`,
-    ]);
+    console.log(
+      `Pushing ${branch} and ${reRelease ? "updated " : ""}tag ${targetVersion} to ${remote}...`
+    );
+    runInherit("git", ["push", "--atomic", remote, branch, tagRefspec]);
   } catch (err) {
-    run("git", ["tag", "-d", targetVersion], { allowFailure: true });
+    if (reRelease) {
+      run("git", ["tag", "-f", targetVersion, existingTagCommit], {
+        allowFailure: true,
+      });
+    } else {
+      run("git", ["tag", "-d", targetVersion], { allowFailure: true });
+    }
     run("git", ["reset", "--hard", headSha], { allowFailure: true });
     fail(`Failed to push release ${targetVersion}: ${err.message}`);
   }
 } else {
-  console.log(`\nTagging HEAD as ${targetVersion}...`);
-  run("git", ["tag", targetVersion]);
+  console.log(
+    reRelease
+      ? `\nMoving tag ${targetVersion} to HEAD...`
+      : `\nTagging HEAD as ${targetVersion}...`
+  );
+  run("git", reRelease ? ["tag", "-f", targetVersion] : ["tag", targetVersion]);
   try {
-    console.log(`Pushing tag ${targetVersion} to ${remote}...`);
-    runInherit("git", ["push", remote, `refs/tags/${targetVersion}`]);
+    console.log(
+      `Pushing ${reRelease ? "updated " : ""}tag ${targetVersion} to ${remote}...`
+    );
+    runInherit("git", ["push", remote, tagRefspec]);
   } catch (err) {
-    run("git", ["tag", "-d", targetVersion], { allowFailure: true });
+    if (reRelease) {
+      run("git", ["tag", "-f", targetVersion, existingTagCommit], {
+        allowFailure: true,
+      });
+    } else {
+      run("git", ["tag", "-d", targetVersion], { allowFailure: true });
+    }
     fail(`Failed to push tag ${targetVersion}: ${err.message}`);
   }
 }

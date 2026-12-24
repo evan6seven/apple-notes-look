@@ -76,8 +76,9 @@ Run `npm run release` from a clean, pushed branch. The script previews each avai
 - **1 (year)** appears only when the local calendar year is newer than the first number. In 2027, it changes `26.1.4` to `27.0.0`.
 - **2 (minor)** changes `26.1.4` to `26.2.0` and resets the patch number.
 - **3 (patch)** changes `26.1.4` to `26.1.5`.
+- **0 (keep)** keeps the current version (e.g. `26.1.4`), syncing `versions.json` if `minAppVersion` changed and moving the existing tag to re-run the GitHub release.
 
-Use `npm run release -- --dry-run` to preview the release. Pass `major` (year), `minor`, or `patch` after `--` to skip the prompt. The same year restriction applies to `major`. An explicit `X.Y.Z` or a manually prepared, untagged version bypasses the menu.
+Use `npm run release -- --dry-run` to preview the release. Pass `keep`, `major` (year), `minor`, or `patch` after `--` to skip the prompt. The same year restriction applies to `major`. An explicit `X.Y.Z` or a manually prepared, untagged version bypasses the menu.
 
 The Obsidian manifest and Git tags always use three numbers. GitHub release titles omit a trailing `.0`, so `26.2.0` appears as `26.2` and `26.2.1` appears in full.
 
