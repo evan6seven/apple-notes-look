@@ -1,6 +1,6 @@
 {
   "name": "apple-notes-look",
-  "version": "26.0.1",
+  "version": "26.0.2",
   "description": "Apple Notes Look Obsidian plugin",
   "main": "main.js",
   "scripts": {
